@@ -183,8 +183,10 @@ A current explicit captain instruction wins; otherwise the project's registry en
 Resolve the project's registered ship-branch prefix the same way, via `bin/fm-project-mode.sh --branch-prefix <project>`, and pass it explicitly to the brief, ship spawn, and scout promotion as `--branch-prefix` (default `fm/` needs no flag).
 Pass a non-default start-and-target branch to the brief and spawn as `--base-branch <branch>`; promotion reads it from task meta.
 On a `no-mistakes-prod-only` project, load `project-management` and classify the task's surface under its conditional-policy rule; uncertain work ships `no-mistakes`.
+On a `no-mistakes` project whose registry entry notes that the captain adopted delivery tiers, also predict the task's tier from `bin/fm-delivery-tier.sh`'s rules and pass it as `--tier`: DIRECT ships `direct-PR`, LIGHT and FULL ship `no-mistakes`; the worker re-classifies the final diff and a tier only rises, so lowering one below those rules needs a current captain instruction.
+Only work that is FULL anyway may ship as one bundled run on a combined branch (`--bundle`); the helper owns the bundle limits.
 An unregistered project or absent registry resolves to `no-mistakes` with yolo off, and the registration gap goes to the captain.
-Record the resulting mode, `yolo` merge posture, and the one-line reason for any deviation in the backlog item note.
+Record the resulting mode, any tier, `yolo` merge posture, and the one-line reason for any deviation in the backlog item note.
 
 Treat file or subsystem overlap as a risk signal rather than an automatic reason to wait, and dispatch isolated work immediately with no concurrency cap when each change can be independently implemented and validated and the selected delivery path can reconcile ordinary rebases or conflicts.
 `config/project-capacity` still bounds that dispatch: a spawn beyond it exits 75 unlaunched and its item stays queued, not blocked.
@@ -213,7 +215,7 @@ Supervise all live work under section 8.
 ### Selected delivery path and merge authority
 
 The selected delivery path owns its own rigor.
-When no-mistakes is selected, no-mistakes alone owns review, fixes, tests, documentation, push, PR, and CI; otherwise follow the faster path without adding an independent reviewer.
+When no-mistakes is selected, no-mistakes alone owns review, fixes, tests, documentation, push, PR, and CI; otherwise follow the faster path without adding an independent reviewer, except the worker's own code review that a DIRECT-tier brief requires before its PR.
 Never hold work outside no-mistakes for a manual clean verdict, stack serial manual reviews, or infer authority for one from security, architecture, or risk alone.
 A separate review or audit is allowed only when the captain explicitly requests that deliverable or the authorized task is a knowledge-only review; one named question remains scoped to that question.
 If fast-path risk needs more rigor, escalate whether to use no-mistakes instead of inventing a manual gate.
