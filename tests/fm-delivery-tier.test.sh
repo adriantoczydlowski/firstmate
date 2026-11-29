@@ -227,6 +227,14 @@ test_bundle_limits() {
   assert_contains "$OUT" 'tier: FULL' 'the combined diff is FULL'
   assert_contains "$OUT" 'bundle: refused' 'a LIGHT slice is not bundled'
   assert_contains "$OUT" 'slice 2 is LIGHT on its own; only work that is FULL anyway may be bundled' 'non-FULL slice named'
+
+  repo=$(new_repo bundle-unlisted)
+  put "$repo" libs/db/migrations/0001.ts 10; commit "$repo" s1; s1=$(git -C "$repo" rev-parse HEAD)
+  put "$repo" libs/db/migrations/0002.ts 10; commit "$repo" s2; s2=$(git -C "$repo" rev-parse HEAD)
+  put "$repo" apps/web/src/a.ts 10; commit "$repo" unlisted
+  run_tier -C "$repo" --target-ci yes --bundle "$s1,$s2" main HEAD
+  assert_contains "$OUT" 'bundle: refused' 'work after the last listed slice is not bundled'
+  assert_contains "$OUT" 'the last slice ends before HEAD, so work after it is in no listed slice' 'unlisted work named'
   pass 'bundles are limited to 3 FULL slices and 1500 changed lines'
 }
 
@@ -242,6 +250,18 @@ test_rename_is_classified_on_both_paths() {
   run_tier -C "$repo" --target-ci yes main HEAD
   assert_contains "$OUT" 'tier: FULL' 'moving a file out of migrations is FULL'
   assert_contains "$OUT" 'production-lines: 0' 'a pure rename has no changed lines'
+
+  repo=$(new_repo rename-into-docs)
+  put "$repo" apps/web/src/big.ts 1000
+  commit "$repo" base
+  git -C "$repo" branch -f main HEAD
+  mkdir -p "$repo/docs"
+  git -C "$repo" mv apps/web/src/big.ts docs/big.md
+  sed -i.bak '1,220s/$/ edited/' "$repo/docs/big.md" && rm -f "$repo/docs/big.md.bak"
+  commit "$repo" move-and-edit
+  run_tier -C "$repo" --target-ci yes main HEAD
+  assert_contains "$OUT" 'production-lines: 440' 'an edited rename out of production keeps its production lines'
+  assert_contains "$OUT" 'tier: FULL' 'a large edited rename into docs is FULL, not DIRECT'
   pass 'a rename is classified on both its old and new path'
 }
 

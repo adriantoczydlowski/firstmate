@@ -1765,6 +1765,8 @@ test_delivery_tier_renders_and_is_bounded() {
     "DIRECT brief does not run the code-review skill"
   assert_grep "Fix every real finding the review reports and commit the fixes" "$brief" "DIRECT brief does not fix real findings"
   assert_grep "## Returning to no-mistakes" "$brief" "DIRECT brief cannot return to no-mistakes"
+  assert_grep "Before you start each run, classify the diff again" "$brief" "DIRECT return path does not re-classify before each run"
+  assert_grep "skip nothing once any classification has printed" "$brief" "DIRECT return path can keep LIGHT skips after a rise to FULL"
   # shellcheck disable=SC2016
   assert_grep 'pass `--intent` as only this brief' "$brief" "DIRECT return path lacks the --intent contract"
   assert_grep "NEVER pass \`--yes\`" "$brief" "DIRECT return path lacks the --yes ban"

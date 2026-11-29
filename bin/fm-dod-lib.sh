@@ -653,7 +653,8 @@ Then push and open the PR as the Definition of done above says.
 ## Returning to no-mistakes
 When step 1 prints \`tier: LIGHT\` or \`tier: FULL\`, do not push from this copy and do not open a PR yourself.
 Append \`working [at=<epoch>]: delivery tier rose to {tier}: {printed reasons}\`, run \`no-mistakes doctor\` (and \`no-mistakes init\` if it reports the repo is not initialized here), then validate and ship through /no-mistakes, which owns the push, the PR, and CI from then on.
-Pass \`--skip test,document\` on every \`no-mistakes axi run\` that starts a run when the printed tier is LIGHT, and skip nothing when it is FULL.
+Before you start each run, classify the diff again: run \`git -C <your worktree> fetch origin\`, then \`$helper -C <your worktree> --expected <the highest tier printed so far> --target-ci yes $target HEAD\`.
+Pass \`--skip test,document\` on that run only when the highest tier printed so far is LIGHT, and skip nothing once any classification has printed \`tier: FULL\`.
 ${nm_base}
 EOF
       fm_nm_driving_block "$forge"

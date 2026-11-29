@@ -51,7 +51,8 @@
 # bundled: a bundle is allowed only when every slice is FULL on its own, there
 # are at most 3 slices, the combined diff has at most 1500 changed lines (every
 # added plus deleted line, docs and tests included), and
-# each slice head is an ancestor of the next and of <head>. An allowed bundle
+# each slice head is an ancestor of the next, the last one being <head> itself
+# so no work escapes the slice checks. An allowed bundle
 # gets one no-mistakes run on the combined branch and one PR; anything else
 # ships per PR under the three tiers.
 #
@@ -211,7 +212,8 @@ classify() {
       if (o != "") { doc = doc && is_doc(o); test = test && is_test(o) }
       if (!doc) all_docs = 0
       if (!test) all_tests = 0
-      if (!is_doc(p) && !is_test(p) && !is_lock(p)) prod_lines += $1 + $2
+      # A rename counts as production when either of its paths is production.
+      if ((!is_doc(p) && !is_test(p) && !is_lock(p)) || (o != "" && !is_doc(o) && !is_test(o) && !is_lock(o))) prod_lines += $1 + $2
       check(p, $3)
       if (o != "") check(o, $4)
     }
@@ -348,8 +350,12 @@ for slice in "${SLICES[@]}"; do
   prev=$sha
   shape=two
 done
-if ! git -C "$REPO" merge-base --is-ancestor "$prev" "$HEAD_SHA"; then
-  bundle_reasons+="the last slice is not contained in $HEAD_REV, so the combined branch is not this stack"$'\n'
+if [ "$prev" != "$HEAD_SHA" ]; then
+  if git -C "$REPO" merge-base --is-ancestor "$prev" "$HEAD_SHA"; then
+    bundle_reasons+="the last slice ends before $HEAD_REV, so work after it is in no listed slice; list every slice up to $HEAD_REV"$'\n'
+  else
+    bundle_reasons+="the last slice is not contained in $HEAD_REV, so the combined branch is not this stack"$'\n'
+  fi
 fi
 if [ "$n" -gt "$BUNDLE_SLICES" ]; then
   bundle_reasons+="$n slices exceed the limit of $BUNDLE_SLICES"$'\n'

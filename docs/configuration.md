@@ -2510,6 +2510,7 @@ It is a different axis from `no-mistakes-prod-only`, which splits internal-only 
 There are three tiers, lowest first:
 
 - **DIRECT** ships `direct-PR` and relies on the CI the PR's target branch runs on pull requests plus any scanner on the PR; before opening the PR, the worker reviews the change with Matt Pocock's `code-review` skill on its Standards and Spec axes and fixes every real finding.
+  That review is the worker's own, not the independent reviewer that `AGENTS.md` section 7 keeps off the faster path.
 - **LIGHT** ships `no-mistakes` with `--skip test,document`, keeping rebase, review, lint, push, PR, and CI.
 - **FULL** ships `no-mistakes` with every step.
 
