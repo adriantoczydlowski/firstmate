@@ -1,0 +1,90 @@
+## docs-only, CI yes
+tier: DIRECT
+computed: DIRECT
+production-lines: 0
+changed-lines: 1
+changed-files: 1
+reason: DIRECT: docs-only, and the target branch runs CI on pull requests
+bundle-limits: slices<=3 changed-lines<=1500
+## docs-only, no CI
+tier: LIGHT
+computed: LIGHT
+production-lines: 0
+changed-lines: 1
+changed-files: 1
+reason: LIGHT: docs-only, but the target branch is not known to run CI on pull requests (--target-ci yes asserts that it does)
+bundle-limits: slices<=3 changed-lines<=1500
+## 3 migration slices ok
+tier: FULL
+computed: FULL
+production-lines: 6
+changed-lines: 6
+changed-files: 6
+reason: FULL: migration or SQL path: db/migrations/a.sql (+2 more)
+bundle-limits: slices<=3 changed-lines<=1500
+bundle-slice: 1 84f1fff39d01 tier=FULL changed-lines=2
+bundle-slice: 2 a738fe5d52d3 tier=FULL changed-lines=2
+bundle-slice: 3 6ed946f88955 tier=FULL changed-lines=2
+bundle: allowed
+bundle-reason: 3 FULL slices and 6 combined changed lines are within the limits
+## 4 slices refused
+tier: FULL
+computed: FULL
+production-lines: 8
+changed-lines: 8
+changed-files: 8
+reason: FULL: migration or SQL path: db/migrations/a.sql (+3 more)
+bundle-limits: slices<=3 changed-lines<=1500
+bundle-slice: 1 84f1fff39d01 tier=FULL changed-lines=2
+bundle-slice: 2 a738fe5d52d3 tier=FULL changed-lines=2
+bundle-slice: 3 6ed946f88955 tier=FULL changed-lines=2
+bundle-slice: 4 8dfe5899a263 tier=FULL changed-lines=2
+bundle: refused
+bundle-reason: 4 slices exceed the limit of 3
+bundle-reason: ship each slice as its own PR under its own tier
+## >1500 lines refused
+/bin/bash: line 6: db/migrations/a.sql: No such file or directory
+/bin/bash: line 6: src/a.txt: No such file or directory
+On branch main
+nothing to commit, working tree clean
+/bin/bash: line 6: db/migrations/b.sql: No such file or directory
+/bin/bash: line 6: src/b.txt: No such file or directory
+On branch main
+nothing to commit, working tree clean
+error: fm-delivery-tier.sh: no changed paths between origin/develop and HEAD
+## non-FULL slice refused
+/bin/bash: line 6: db/migrations/a.sql: No such file or directory
+/bin/bash: line 6: src/a.txt: No such file or directory
+On branch main
+nothing to commit, working tree clean
+/bin/bash: line 16: src/z.txt: No such file or directory
+On branch main
+nothing to commit, working tree clean
+error: fm-delivery-tier.sh: no changed paths between origin/develop and HEAD
+## >1500 lines
+tier: FULL
+computed: FULL
+production-lines: 1602
+changed-lines: 1602
+changed-files: 4
+reason: FULL: migration or SQL path: db/migrations/a.sql (+1 more)
+reason: FULL: 1602 production lines (threshold 400)
+bundle-limits: slices<=3 changed-lines<=1500
+bundle-slice: 1 6d3f6a7389e4 tier=FULL changed-lines=801
+bundle-slice: 2 5e0095e849e9 tier=FULL changed-lines=801
+bundle: refused
+bundle-reason: 1602 combined changed lines exceed the limit of 1500
+bundle-reason: ship each slice as its own PR under its own tier
+## non-FULL slice
+tier: FULL
+computed: FULL
+production-lines: 3
+changed-lines: 3
+changed-files: 3
+reason: FULL: migration or SQL path: db/migrations/a.sql
+bundle-limits: slices<=3 changed-lines<=1500
+bundle-slice: 1 c30be1c1aa7f tier=FULL changed-lines=2
+bundle-slice: 2 97b8a0e9c6a3 tier=LIGHT changed-lines=1
+bundle: refused
+bundle-reason: slice 2 is LIGHT on its own; only work that is FULL anyway may be bundled
+bundle-reason: ship each slice as its own PR under its own tier

@@ -1,0 +1,3 @@
+97:Delivery contract: mode=direct-PR tier=direct
+115:2. Review the change with Matt Pocock's `code-review` skill (`mattpocock-skills:code-review` in Claude Code) on both its Standards and Spec axes, reviewing everything since the merge base of `origin/<default branch>` and `HEAD`, with this brief's `## Captain's intent` as the spec.
+116:   If that skill is not available in your session, append `blocked [at=<epoch>]: code-review skill unavailable` and stop; never open the PR unreviewed.
