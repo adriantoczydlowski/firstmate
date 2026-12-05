@@ -182,7 +182,7 @@ Pass the mode explicitly to the brief, and pass both values explicitly to the sp
 A current explicit captain instruction wins; otherwise the project's registry entry is the captain's standing posture, and dropping below its rigor needs a reason you can state.
 Resolve the project's registered ship-branch prefix the same way, via `bin/fm-project-mode.sh --branch-prefix <project>`, and pass it explicitly to the brief, ship spawn, and scout promotion as `--branch-prefix` (default `fm/` needs no flag).
 Pass a non-default start-and-target branch to the brief and spawn as `--base-branch <branch>`; promotion reads it from task meta.
-On a `no-mistakes-prod-only` project, load `project-management` and classify the task's surface under its conditional-policy rule; uncertain work ships `no-mistakes`.
+On a `no-mistakes-prod-only` or delivery-tiered `no-mistakes` project, load `project-management` to classify the task by its rules; uncertain work ships `no-mistakes`.
 An unregistered project or absent registry resolves to `no-mistakes` with yolo off, and the registration gap goes to the captain.
 Record the resulting mode, `yolo` merge posture, and the one-line reason for any deviation in the backlog item note.
 

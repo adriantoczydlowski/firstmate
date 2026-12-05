@@ -3,7 +3,7 @@ name: project-management
 description: >-
   Load before adding, creating, removing, or initializing a project.
   Cloning or registering a project is add intake and uses the same trigger.
-  Also load at each ship intake on a `no-mistakes-prod-only` project to classify the task's surface.
+  Also load at each ship intake on a `no-mistakes-prod-only` project to classify the task's surface, and on a `no-mistakes` project whose registry adopted delivery tiers to predict the task's tier.
 user-invocable: false
 metadata:
   internal: true
@@ -42,6 +42,11 @@ Choose that posture when adding or creating the project:
 - `direct-PR` pushes and opens a PR without the no-mistakes pipeline.
 - `local-only` has no required remote or PR and lands only through the approved local fast-forward path.
 - `no-mistakes-prod-only` is a conditional policy rather than one flat mode: genuinely internal-only tooling, automation, contributor or operator process, and release or submission work ships `direct-PR`, while product-facing, mixed, and uncertain work ships `no-mistakes`.
+
+When the captain adopts delivery tiers for a `no-mistakes` project, record that as a plain note in its registry entry and keep the mode `no-mistakes`: tiers are chosen per task at intake, never registered ([`docs/configuration.md`](../../../docs/configuration.md#delivery-tiers)).
+At each ship intake on such a project, predict the task's tier from `bin/fm-delivery-tier.sh`'s rules and pass it to the brief as `--tier`: DIRECT ships `direct-PR`, LIGHT and FULL ship `no-mistakes`.
+Record the tier with the mode in the backlog item note; the worker re-classifies the final diff and a tier only rises, so lowering one below those rules needs a current captain instruction.
+Only work that is FULL anyway may ship as one bundled run on a combined branch (`--bundle`); the helper owns the bundle limits.
 
 `no-mistakes-prod-only` is the default for a newly added or created remote-backed project when the captain specifies nothing, and a project with no remote defaults to `local-only`.
 State that resolved default while confirming the source, local name, and posture instead of asking the captain to choose from scratch, and record a flat mode instead whenever they ask for one.
