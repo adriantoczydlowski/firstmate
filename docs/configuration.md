@@ -901,6 +901,7 @@ The flag is a home-local preference, is not inherited by secondmate homes, and t
 The optional local, gitignored `config/pipeline-spend` presence flag opts this home into recording per-task no-mistakes pipeline spend in `data/pipeline-spend.jsonl` during teardown.
 When the flag is absent, teardown skips recording and the recorder exits before reading task metadata, no-mistakes state, or the spend ledger.
 An existing ledger is left untouched while recording is disabled.
+The [loop report](fleet-ledger.md#loop-report) reads it for each task's validation runs and fix rounds.
 
 ## No-mistakes home resolver (config/nm-home-resolver)
 

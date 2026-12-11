@@ -93,15 +93,20 @@ Example:
 
 `bin/fm-loop-report.sh` reads the ledger, and the optional pipeline spend ledger (`config/pipeline-spend`, [configuration](configuration.md)), and prints per project how trustworthy the ship loop is and what it costs in human time.
 It writes nothing, runs no background process, and prints `--help` for its options, including `--days <n>` for a recent window and `--json` for machine-readable output.
-It reports only ship tasks, and each dispatch of a reused task id counts as a separate task.
+It reports ship tasks, plus tasks whose dispatch was not recorded but that reached a PR or a merge, and each dispatch of a reused task id counts as a separate task.
 
-| Measure | Meaning |
-| ------- | ------- |
-| First-pass success | Ready tasks that got no steer before their first `done` status and no `needs-decision` or `blocked` status before they were ready, out of all ready tasks. A task is ready at its first `task.pr_ready`, or for a local-only landing at its last `done` status before the merge. The steer that starts validation after the first `done` does not count. |
-| Validation | No-mistakes runs and fix rounds per task, from the pipeline spend ledger; a fix round is a step round past the first. Tasks without a spend record are not counted. |
-| Ask-user findings | `task.ask_user` escalations and their finding ids, how many are still unanswered, and the minutes from each escalation to its answer. |
-| Red after ready | Ready tasks with a `task.pr_degraded` record, out of all ready tasks. It stays at zero while the degraded-PR watch is off. |
-| Captain wait | Merge-approval wait, from the latest ready report before a merge to a merge recorded with `yolo` `false`, plus the ask-user waits, in minutes, in total and per merge. |
+A task is ready at its first `task.pr_ready`, or, for a local-only landing, at its last `done` status before the merge.
+The report shows these measures:
+
+- **First-pass success:** ready tasks that got no steer before their first `done` status and no `needs-decision` or `blocked` status before they were ready, out of all ready tasks.
+  The steer that starts validation after the first `done` does not count.
+- **Validation:** no-mistakes runs and fix rounds per task, from the pipeline spend ledger, where a fix round is any step round past the first.
+  Tasks without a spend record are not counted.
+- **Ask-user findings:** `task.ask_user` escalations and their finding ids, how many are still unanswered, and the minutes from each escalation to its answer.
+- **Red after ready:** ready tasks with a `task.pr_degraded` record, out of all ready tasks, which stays at zero while the degraded-PR watch is off.
+- **Captain wait:** the merge-approval wait plus the ask-user waits, in minutes, in total and per merge.
+  A merge-approval wait runs from the latest ready report before a merge to a merge recorded with `yolo` `false`.
+  An ask-user wait lasts until the answer, whoever gave it, so it is an upper bound on the captain's own time.
 
 Records from before a home turned the ledger on, or written by an older firstmate without these events, are missing from the report, so its numbers cover only the recorded history.
 
