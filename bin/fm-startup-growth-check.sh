@@ -22,6 +22,10 @@
 # The tracked set is the startup entrypoints session start executes directly
 # plus the agent instruction files, not every script and library the startup
 # path reaches; those bytes are code/instruction size, not LLM prompt cost.
+# The joined skill descriptions every harness lists in each session are
+# watched too; their size is the one `bin/fm-skill-check.sh
+# --description-bytes` reports, the only measurement here that reads file
+# contents rather than stat(1) metadata.
 #
 # A secondmate home is never notified about the primary-owned
 # data/captain-shared.md it cannot edit: the owner suppresses the budget overrun
@@ -36,6 +40,7 @@
 # coming back.  Reporting a file rebases its baseline to the reported size, so
 # accepted growth then stays silent.  The thresholds are fixed:
 #   2048 bytes for tracked startup/instruction files
+#   512 bytes for the joined skill descriptions
 #   250 estimated tokens, ceil(bytes / 3), for printed startup memory files
 # Budget overrun is always meaningful.
 #
@@ -62,6 +67,7 @@ RECORD="$STATE/.startup-growth-check"
 RECORD_SCHEMA_LINE=$'schema\tfm-startup-growth-check-v1'
 REGISTER_BIN="$SCRIPT_DIR/fm-check-register.sh"
 BUDGET_BIN="$SCRIPT_DIR/fm-startup-memory-budget.sh"
+SKILL_CHECK_BIN="$SCRIPT_DIR/fm-skill-check.sh"
 
 # shellcheck source=bin/fm-pr-lib.sh
 . "$SCRIPT_DIR/fm-pr-lib.sh"
@@ -73,7 +79,7 @@ BUDGET_BIN="$SCRIPT_DIR/fm-startup-memory-budget.sh"
 . "$SCRIPT_DIR/fm-check-lib.sh"
 
 usage() {
-  sed -n '2,48{s/^# \{0,1\}//;p;}' "$0"
+  sed -n '2,53{s/^# \{0,1\}//;p;}' "$0"
 }
 
 fail() {
@@ -90,6 +96,7 @@ now_epoch() {
 
 INTERVAL=86400
 BYTE_THRESHOLD=2048
+SKILL_DESCRIPTION_THRESHOLD=512
 TOKEN_THRESHOLD=250
 MAX_LINE=1000
 ORPHAN_GRACE=3600
@@ -145,7 +152,7 @@ append_finding() {
 }
 
 stat_surface() {  # <kind> <display-path> <absolute-path> <absence-ok>
-  local kind=$1 display=$2 path=$3 absence_ok=$4 bytes tokens prev_baseline baseline delta presence=present
+  local kind=$1 display=$2 path=$3 absence_ok=$4 bytes presence=present
   if [ ! -e "$path" ] && [ ! -L "$path" ]; then
     bytes=0
     presence=absent
@@ -164,7 +171,30 @@ stat_surface() {  # <kind> <display-path> <absolute-path> <absence-ok>
         ;;
     esac
   fi
+  record_surface "$kind" "$display" "$presence" "$bytes"
+}
 
+skill_descriptions_surface() {
+  local display=skill-descriptions bytes presence=present
+  if [ ! -d "$FM_ROOT/.agents/skills" ] || [ -L "$FM_ROOT/.agents/skills" ]; then
+    bytes=0
+    presence=absent
+    append_finding "missing tracked $display"
+  else
+    bytes=$("$SKILL_CHECK_BIN" --root "$FM_ROOT" --description-bytes 2>/dev/null) || bytes=
+    case "$bytes" in
+      ''|*[!0-9]*)
+        bytes=0
+        presence=unreadable
+        append_finding "unreadable tracked $display owner=bin/fm-skill-check.sh"
+        ;;
+    esac
+  fi
+  record_surface skill-descriptions "$display" "$presence" "$bytes"
+}
+
+record_surface() {  # <kind> <display-path> <presence> <bytes>
+  local kind=$1 display=$2 presence=$3 bytes=$4 tokens prev_baseline baseline delta
   prev_baseline=$(awk -F '\t' -v p="$display" '$1 == p { print $5; found=1; exit } END { if (!found) print "" }' "$OLD_RECORD" 2>/dev/null || true)
   case "$prev_baseline" in
     ''|*[!0-9]*) prev_baseline= ;;
@@ -189,6 +219,12 @@ stat_surface() {  # <kind> <display-path> <absolute-path> <absence-ok>
       tracked)
         if [ "$delta" -ge "$BYTE_THRESHOLD" ]; then
           append_finding "tracked startup surface growth $display +${delta} bytes (total ${bytes} bytes)"
+          baseline=$bytes
+        fi
+        ;;
+      skill-descriptions)
+        if [ "$delta" -ge "$SKILL_DESCRIPTION_THRESHOLD" ]; then
+          append_finding "skill description growth +${delta} bytes (total ${bytes} bytes, ceiling owner=bin/fm-skill-check.sh)"
           baseline=$bytes
         fi
         ;;
@@ -291,6 +327,7 @@ run_check() {
   stat_surface tracked bin/fm-session-start.sh "$FM_ROOT/bin/fm-session-start.sh" no
   stat_surface tracked bin/fm-bootstrap.sh "$FM_ROOT/bin/fm-bootstrap.sh" no
   stat_surface tracked bin/fm-supervision-instructions.sh "$FM_ROOT/bin/fm-supervision-instructions.sh" no
+  skill_descriptions_surface
   stat_surface printed-memory data/projects.md "$DATA_DIR/projects.md" yes
   stat_surface printed-memory data/secondmates.md "$DATA_DIR/secondmates.md" yes
   stat_surface memory data/captain.md "$DATA_DIR/captain.md" yes
