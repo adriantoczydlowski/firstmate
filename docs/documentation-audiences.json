@@ -576,6 +576,10 @@
       "audience": "operator-current"
     },
     {
+      "path": "docs/validation-architecture.md",
+      "audience": "maintainer-architecture"
+    },
+    {
       "path": "docs/opencode-2-plugin-port-scope.md",
       "audience": "maintainer-verification"
     },
