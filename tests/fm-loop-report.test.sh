@@ -57,7 +57,7 @@ test_measures_one_project_from_the_ledger_and_spend_records() {
     # ask-user escalation answered after 300 s, red after ready, then a
     # captain-approved merge 1200 s after its latest ready PR.
     dispatched 1000 a web
-    status 1100 a done
+    status 1100 a 'done'
     rec 1110 task.steered a '{"keys":[]}'
     status 1200 a needs-decision nm-r1-review
     rec 1200 task.ask_user a '{"key":"nm-r1-review","findings":["x","y"]}'
@@ -70,7 +70,7 @@ test_measures_one_project_from_the_ledger_and_spend_records() {
     printf 'not json\n'
     # b: first pass, merged by yolo authority, so no captain merge wait.
     dispatched 4000 b web
-    status 4100 b done
+    status 4100 b 'done'
     rec 4200 task.pr_ready b '{"pr":"https://example.test/pull/2"}'
     rec 4300 task.merged b '{"via":"pr","pr":"https://example.test/pull/2","yolo":true}'
     rec 4310 task.future_event b '{}'
@@ -113,15 +113,15 @@ test_first_pass_counts_steers_before_the_first_done_only() {
   {
     dispatched 1000 early p
     rec 1050 task.steered early '{"keys":[]}'
-    status 1100 early done
+    status 1100 early 'done'
     rec 1200 task.pr_ready early '{"pr":"https://example.test/pull/3"}'
     dispatched 2000 kickoff p
-    status 2100 kickoff done
+    status 2100 kickoff 'done'
     rec 2150 task.steered kickoff '{"keys":[]}'
     rec 2200 task.pr_ready kickoff '{"pr":"https://example.test/pull/4"}'
     dispatched 3000 stuck p
     status 3050 stuck blocked
-    status 3100 stuck done
+    status 3100 stuck 'done'
     rec 3200 task.pr_ready stuck '{"pr":"https://example.test/pull/5"}'
     dispatched 4000 unfinished p
     status 4050 unfinished working
@@ -141,19 +141,19 @@ test_incarnations_kinds_local_landing_and_the_days_window() {
   d=$(make_case incarnations)
   {
     # Records from before the ledger saw a dispatch, with a PR: unknown project.
-    status 500 pre done
+    status 500 pre 'done'
     rec 600 task.pr_ready pre '{"pr":"https://example.test/pull/6"}'
     # A reused task id: an old incarnation and a recent local-only landing.
     dispatched "$old" reuse p
-    status "$((old + 10))" reuse done
+    status "$((old + 10))" reuse 'done'
     status "$((old + 20))" reuse needs-decision nm-r2-review
     rec "$((old + 20))" task.ask_user reuse '{"key":"nm-r2-review","findings":["z"]}'
     dispatched "$recent" reuse p
-    status "$((recent + 10))" reuse done
+    status "$((recent + 10))" reuse 'done'
     rec "$((recent + 70))" task.merged reuse '{"via":"local","yolo":false}'
     # Scouts and second mates are not ship work.
     dispatched "$recent" look p scout
-    status "$((recent + 5))" look done
+    status "$((recent + 5))" look 'done'
     dispatched "$recent" mate null secondmate
   } > "$d/state/fleet-ledger.jsonl"
   printf '%s\n' \
