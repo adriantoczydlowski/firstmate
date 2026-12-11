@@ -4472,6 +4472,10 @@ EOF
           fm_wake_append check "$c" "$reason" || exit 1
           fm_pr_poll_degraded_mark_notified "$STATE" "$id" \
             "$provider" "$host" "$path" "$number" "$degraded_identity" || exit 1
+          # Opt-in fleet activity ledger (docs/fleet-ledger.md): one
+          # task.pr_degraded per woken transition. Off costs one file test.
+          [ ! -e "$CONFIG/fleet-ledger" ] || FM_HOME=$FM_HOME FM_STATE_OVERRIDE=$STATE FM_CONFIG_OVERRIDE=$CONFIG \
+            "$SCRIPT_DIR/fm-fleet-ledger.sh" pr_degraded "$id" "$url" "$degraded_identity" >/dev/null 2>&1 || true
           if [ "$degraded_identity" = train=dropped ]; then
             fm_pr_poll_train_clear "$STATE" "$id" || exit 1
           fi

@@ -18,6 +18,8 @@
 #   bin/fm-merge-outcome-lib.sh  merged ... pr (a recorded PR merge)
 #   bin/fm-merge-local.sh        merged ... local (a local-only landing)
 #   bin/fm-teardown.sh           cleaned_up
+#   bin/fm-send.sh               steered (text durably delivered to a task)
+#   bin/fm-watch.sh              pr_degraded (the degraded-after-ready wake)
 #
 # Usage:
 #   fm-fleet-ledger.sh dispatched <task> <kind> <project> <harness> <model>
@@ -25,6 +27,8 @@
 #   fm-fleet-ledger.sh merged <task> pr <url>
 #   fm-fleet-ledger.sh merged <task> local
 #   fm-fleet-ledger.sh cleaned_up <task>
+#   fm-fleet-ledger.sh steered <task> [<resolved-key>...]
+#   fm-fleet-ledger.sh pr_degraded <task> <url> <detail>
 #   fm-fleet-ledger.sh capture
 #   fm-fleet-ledger.sh appended <config> <state>/<task>.status
 #
@@ -40,8 +44,14 @@
 # recording it again. Its arguments name the home, because a worker has no
 # firstmate environment: the flag lives in <config> and the state directory is
 # the status file's directory.
-# pr_ready, merged, and cleaned_up first capture their own task, so its status
-# records precede them. cleaned_up then deletes the task's offset, because teardown
+# A captured needs-decision line in the ask-user escalation shape that
+# bin/fm-dod-lib.sh's fm_ask_user_escalation_block owns (an nm-<run>-<step> key
+# and "ask-user findings=<id>,..." text) is also projected as one task.ask_user
+# record right after its task.status record.
+# merged reads the task's yolo= posture from state/<task>.meta, which still
+# exists at merge time; an absent or unrecognized value is recorded as null.
+# pr_ready, merged, cleaned_up, steered, and pr_degraded first capture their
+# own task, so its status records precede them. cleaned_up then deletes the task's offset, because teardown
 # retires that status log right after. dispatched deletes any leftover offset
 # so a reused task id starts at byte 0 of its fresh log.
 # Every write holds state/.fleet-ledger.lock.
@@ -65,7 +75,7 @@ LOCK="$STATE/.fleet-ledger.lock"
 TEXT_MAX_CHARS=2000
 
 usage() {
-  echo "usage: fm-fleet-ledger.sh dispatched <task> <kind> <project> <harness> <model> | pr_ready <task> <url> | merged <task> pr <url> | merged <task> local | cleaned_up <task> | capture | appended <config> <state>/<task>.status" >&2
+  echo "usage: fm-fleet-ledger.sh dispatched <task> <kind> <project> <harness> <model> | pr_ready <task> <url> | merged <task> pr <url> | merged <task> local | cleaned_up <task> | steered <task> [<resolved-key>...] | pr_degraded <task> <url> <detail> | capture | appended <config> <state>/<task>.status" >&2
   exit 2
 }
 
@@ -82,6 +92,8 @@ case "$cmd" in
     case "$#:${3:-}" in 4:pr) [ -n "$4" ] || usage ;; 3:local) ;; *) usage ;; esac
     ;;
   cleaned_up) { [ "$#" -eq 2 ] && task_ok "$2"; } || usage ;;
+  steered) { [ "$#" -ge 2 ] && task_ok "$2"; } || usage ;;
+  pr_degraded) { [ "$#" -eq 4 ] && task_ok "$2" && [ -n "$3" ] && [ -n "$4" ]; } || usage ;;
   capture) [ "$#" -eq 1 ] || usage ;;
   appended)
     [ "$#" -eq 3 ] && [ -n "$2" ] || usage
@@ -160,7 +172,30 @@ append_status() { # <task> <status-line>
   text=${line#*:}
   append task.status "$task" \
     "{state: (\$state | n), key: (\$key | n), text: \$text[0:$TEXT_MAX_CHARS]}" \
-    --arg state "$verb" --arg key "$key" --arg text "$text"
+    --arg state "$verb" --arg key "$key" --arg text "$text" || return 1
+  append_ask_user "$task" "$verb" "$key" "$text"
+}
+
+# Project an ask-user escalation (shape owned by bin/fm-dod-lib.sh's
+# fm_ask_user_escalation_block) as task.ask_user; any other line adds nothing.
+append_ask_user() { # <task> <verb> <key> <text>
+  local ids
+  [ "$2" = needs-decision ] || return 0
+  case "$3" in nm-?*) ;; *) return 0 ;; esac
+  case "$4" in *'ask-user findings='?*) ;; *) return 0 ;; esac
+  ids=${4#*ask-user findings=}
+  ids=${ids%%[[:space:]]*}
+  # shellcheck disable=SC2016 # $key and $ids are jq variables, not shell ones.
+  append task.ask_user "$1" \
+    '{key: $key, findings: ($ids | split(",") | map(select(. != "")))}' \
+    --arg key "$3" --arg ids "$ids"
+}
+
+# The task's recorded yolo posture as a JSON literal: true, false, or null.
+meta_yolo() { # <task>
+  local value
+  value=$(sed -n 's/^yolo=//p' "$STATE/$1.meta" 2>/dev/null | tail -1)
+  case "$value" in on) printf true ;; off) printf false ;; *) printf null ;; esac
 }
 
 capture_task() { # <task>; caller holds the lock
@@ -218,11 +253,22 @@ case "$cmd" in
     ;;
   merged)
     capture_task "$2" || rc=1
+    yolo=$(meta_yolo "$2")
     if [ "$3" = pr ]; then
-      append task.merged "$2" '{via: "pr", pr: $pr}' --arg pr "$4" || rc=1
+      append task.merged "$2" '{via: "pr", pr: $pr, yolo: $yolo}' --arg pr "$4" --argjson yolo "$yolo" || rc=1
     else
-      append task.merged "$2" '{via: "local"}' || rc=1
+      append task.merged "$2" '{via: "local", yolo: $yolo}' --argjson yolo "$yolo" || rc=1
     fi
+    ;;
+  steered)
+    capture_task "$2" || rc=1
+    keys=$(jq -cn '$ARGS.positional' --args "${@:3}") || rc=1
+    [ "$rc" -ne 0 ] || append task.steered "$2" '{keys: $keys}' --argjson keys "$keys" || rc=1
+    ;;
+  pr_degraded)
+    capture_task "$2" || rc=1
+    append task.pr_degraded "$2" '{pr: $pr, detail: $detail[0:'"$TEXT_MAX_CHARS"']}' \
+      --arg pr "$3" --arg detail "$4" || rc=1
     ;;
   cleaned_up)
     capture_task "$2" || rc=1

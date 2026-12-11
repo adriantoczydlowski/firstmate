@@ -71,7 +71,11 @@
 #                           is null, and runs and purposes are empty
 #   repo, branch, since     the attribution above (since as UTC time or null)
 #   total                   a tally over every counted invocation
-#   runs[]                  {id, status, created_at} plus a tally, oldest first
+#   runs[]                  {id, status, created_at, fix_rounds} plus a tally,
+#                           oldest first; fix_rounds is the run's validation
+#                           rework: per step, its highest agent-invocation
+#                           round minus one, summed over steps (null when the
+#                           database records no rounds)
 #   purposes[]              {purpose} plus a tally, by no-mistakes' purpose
 #                           name (review, review-fix, test, document, ci, ...)
 # A tally is {invocations, exit: {<exit status>: count}, duration_ms,
@@ -226,7 +230,7 @@ def read_spend():
             "ORDER BY created_at, id",
             (repo_rows[0]["id"], branch, int(since) if since else 0),
         ).fetchall()
-        wanted = ("run_id", "purpose", "session_mode", "exit_status", "duration_ms") + TOKENS + tuple(
+        wanted = ("run_id", "step_name", "round", "purpose", "session_mode", "exit_status", "duration_ms") + TOKENS + tuple(
             "delta_" + c + "_tokens" for c in COUNTERS
         )
         select = ", ".join(c if c in columns else "NULL AS " + c for c in wanted)
@@ -239,15 +243,22 @@ def read_spend():
     total = tally()
     per_run = {run["id"]: tally() for run in runs}
     per_purpose = {}
+    top_round = {run["id"]: {} for run in runs}
+    rounds_known = "round" in columns and "step_name" in columns
     for row in invocations:
         tokens = invocation_tokens(row)
         add(total, row, tokens)
         add(per_run[row["run_id"]], row, tokens)
         add(per_purpose.setdefault(row["purpose"], tally()), row, tokens)
+        if rounds_known and isinstance(row["round"], int):
+            steps = top_round[row["run_id"]]
+            steps[row["step_name"]] = max(steps.get(row["step_name"], 1), row["round"])
     return {
         "total": total,
         "runs": [
-            dict({"id": run["id"], "status": run["status"], "created_at": utc(run["created_at"])}, **per_run[run["id"]])
+            dict({"id": run["id"], "status": run["status"], "created_at": utc(run["created_at"]),
+                  "fix_rounds": sum(r - 1 for r in top_round[run["id"]].values()) if rounds_known else None},
+                 **per_run[run["id"]])
             for run in runs
         ],
         "purposes": [dict({"purpose": name}, **per_purpose[name]) for name in sorted(per_purpose)],

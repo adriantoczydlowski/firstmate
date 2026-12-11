@@ -288,6 +288,18 @@ fm_send_id_from_meta() { # <meta-file>
   printf '%s' "${base%.meta}"
 }
 
+# Opt-in fleet activity ledger (docs/fleet-ledger.md): record a text steer this
+# home durably delivered to one of its tasks, with the decision keys it closed.
+# Off costs one file test; a failed record never changes the send's outcome.
+fm_send_ledger_steered() {
+  local config=${FM_CONFIG_OVERRIDE:-$FM_HOME/config} id
+  [ -e "$config/fleet-ledger" ] && [ -n "$TARGET_META" ] || return 0
+  id=$(fm_send_id_from_meta "$TARGET_META")
+  # shellcheck disable=SC2086 # RESOLVE_KEYS is a space-separated key list.
+  FM_HOME=$FM_HOME FM_STATE_OVERRIDE=$STATE FM_CONFIG_OVERRIDE=$config \
+    "$SCRIPT_DIR/fm-fleet-ledger.sh" steered "$id" $RESOLVE_KEYS >/dev/null 2>&1 || true
+}
+
 # fm_send_clear_after_interrupt: muse RESTORES the interrupted prompt back into
 # the composer when Escape cancels a turn, as real bright text (verified: fg
 # 38;2;204;211;219, luminance ~210, muse 0.1.0-R708.1), not de-emphasised ghost
@@ -1132,6 +1144,7 @@ else
       fm_send_close_resolved_keys "$RESOLVE_ANSWER_TEXT" || exit 1
       fm_send_feed_resolved_holds "$RESOLVE_ANSWER_TEXT" || exit 1
     fi
+    fm_send_ledger_steered
     exit 0
   fi
   if [ "$INBOX_PLANE" = 1 ]; then
@@ -1224,6 +1237,7 @@ else
       fm_send_close_resolved_keys "$RESOLVE_ANSWER_TEXT" || exit 1
       fm_send_feed_resolved_holds "$RESOLVE_ANSWER_TEXT" || exit 1
     fi
+    fm_send_ledger_steered
     # Ring the doorbell, best-effort: no ring outcome changes the exit status,
     # because the watcher owns loss detection from here, either through its
     # bounded re-ring ladder or direct unavailable-endpoint recovery.
@@ -1366,6 +1380,7 @@ else
     fm_send_close_resolved_keys "$RESOLVE_ANSWER_TEXT" || exit 1
     fm_send_feed_resolved_holds "$RESOLVE_ANSWER_TEXT" || exit 1
   fi
+  fm_send_ledger_steered
   # Submit landed with exact empty. Confirmation only proves the text was
   # accepted; the harness still needs a beat to spin up the
   # turn before its busy footer shows. Pause so an immediate peek catches the
