@@ -466,7 +466,8 @@ fm_brief_intent_address_line() {  # <file>
 # status_has_open_needs_decision in bin/fm-classify-lib.sh), which is what buys
 # a lane parked at a human-owed gate the long recheck cadence instead of a
 # wedge escalation. A gate escalated under any other key still reads as a
-# suspected wedge.
+# suspected wedge. bin/fm-fleet-ledger.sh also projects the whole line shape
+# as a task.ask_user record (docs/fleet-ledger.md).
 fm_ask_user_escalation_block() {  # <data-dir> <task-id>
   local data=$1 id=$2
   cat <<EOF

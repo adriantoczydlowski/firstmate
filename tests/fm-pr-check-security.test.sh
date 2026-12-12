@@ -2292,6 +2292,8 @@ injected'; do
   done
 
   write_poll_meta "$state" task-a "$url"
+  # The opt-in fleet ledger records each woken transition (docs/fleet-ledger.md).
+  : > "$dir/home/config/fleet-ledger"
   fm_pr_poll_prepare "$state" task-a gitlab "$url" gitlab.example group/subgroup/project 7 "$POLL" \
     || fail "could not prepare the degraded dedupe poll"
   fm_pr_poll_publish_prepared || fail "could not publish the degraded dedupe poll"
@@ -2382,7 +2384,10 @@ injected'; do
     run_watcher_bounded "$dir/home" "$dir/fakebin" > "$dir/watch-9.out" 2> "$dir/watch-9.err"
   [ "$(grep -c 'degraded after ready: degraded train=dropped' "$dir/watch-9.out")" -eq 1 ] \
     || fail "watcher did not wake for a second drop after a re-queue"
-  pass "a degraded ready PR wakes once per head/pipeline transition and stays silent on a repeat"
+  out=$("$REAL_JQ" -c 'select(.event == "task.pr_degraded") | [.task, .pr, .detail]' "$state/fleet-ledger.jsonl")
+  assert_equals "$(printf '["task-a","%s","%s"]\n' "$url" pipeline=941 "$url" pipeline=942 "$url" train=dropped "$url" train=dropped)" \
+    "$out" "the ledger's red-after-ready records"
+  pass "a degraded ready PR wakes once per head/pipeline transition and stays silent on a repeat, recording one ledger event per wake"
 }
 
 test_degraded_wake_survives_an_unsaved_marker() {

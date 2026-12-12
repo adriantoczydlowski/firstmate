@@ -119,7 +119,7 @@ test_flag_on_records_the_task_lifecycle() {
 ["task.status","$TASK","resolved","pick-one"," [key=pick-one]  chose a"]
 ["task.status","$TASK",null,null,"partial line without its newline finished"]
 ["task.status","$TASK","done",null," ready in branch"]
-["task.merged","$TASK","local"]
+["task.merged","$TASK","local",false]
 ["task.cleaned_up","$TASK"]
 EOF
 )" "$rows" "ledger rows"
@@ -279,6 +279,34 @@ test_worker_status_line_with_the_flag_absent() {
   pass "flag off: the worker's status command is a plain append and leaves no ledger file, offset, or lock"
 }
 
+test_flag_on_records_ask_user_escalations_and_steers() {
+  local out rows
+  make_case on-ask on
+  out=$(in_home "$ROOT/bin/fm-spawn.sh" "$TASK" "$PROJ_DIR" --mode no-mistakes --yolo off 2>&1) \
+    || fail "spawn failed: $out"
+  printf 'needs-decision [at=1790000000] [key=nm-01R-review]: ask-user findings=review-1,review-2 file=%s\n' \
+    "$HOME_DIR/data/$TASK/nm-01R-findings.txt" >> "$HOME_DIR/state/$TASK.status"
+  printf 'needs-decision [key=pick-one]: ask-user findings=x but not a pipeline gate\n' >> "$HOME_DIR/state/$TASK.status"
+  out=$(in_home "$ROOT/bin/fm-fleet-ledger.sh" capture 2>&1) || fail "capture failed: $out"
+  out=$(in_home env FM_SEND_SETTLE=0 "$ROOT/bin/fm-send.sh" "$TASK" --resolve-key nm-01R-review 'take option b' 2>&1) \
+    || fail "the answering steer failed: $out"
+  out=$(in_home env FM_SEND_SETTLE=0 "$ROOT/bin/fm-send.sh" "$TASK" 'also rename the flag' 2>&1) \
+    || fail "the plain steer failed: $out"
+  out=$(in_home env FM_SEND_SETTLE=0 "$ROOT/bin/fm-send.sh" "$TASK" --key Enter 2>&1) \
+    || fail "the key send failed: $out"
+  rows=$(ledger_rows 'select(.event != "task.dispatched") | [.event, .state, .key, .findings, .keys]')
+  assert_equals "$(cat <<EOF
+["task.status","needs-decision","nm-01R-review",null,null]
+["task.ask_user",null,"nm-01R-review",["review-1","review-2"],null]
+["task.status","needs-decision","pick-one",null,null]
+["task.status","resolved","nm-01R-review",null,null]
+["task.steered",null,null,null,["nm-01R-review"]]
+["task.steered",null,null,null,[]]
+EOF
+)" "$rows" "ask-user and steer rows"
+  pass "flag on: an ask-user gate escalation, its answer, and each delivered text steer are recorded, and a key send is not"
+}
+
 test_flag_off_writes_nothing() {
   local leftovers
   make_case off-lifecycle off
@@ -291,6 +319,7 @@ test_flag_off_writes_nothing() {
 test_flag_on_records_the_task_lifecycle
 test_flag_on_records_a_pr_merge_once
 test_flag_on_records_a_pr_registration
+test_flag_on_records_ask_user_escalations_and_steers
 test_worker_status_line_is_recorded_when_written
 test_worker_status_line_is_recorded_under_a_state_override
 test_worker_status_line_is_recorded_under_a_relative_config_override

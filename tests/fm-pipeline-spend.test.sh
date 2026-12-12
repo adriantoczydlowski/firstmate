@@ -63,7 +63,8 @@ SH
 # BRANCH_EPOCH:
 #   repo <id> <working_path>
 #   run <id> <repo-id> <branch> <status> <created-offset>
-#   inv <run-id> <purpose> <session_mode> <exit> <duration_ms> <in> <out> <cache_read> <cache_creation> <d_in> <d_out> <d_cache_read>
+#   inv <run-id> <purpose> <session_mode> <exit> <duration_ms> <in> <out> <cache_read> <cache_creation> <d_in> <d_out> <d_cache_read> [<round> [<step>]]
+# An inv row's round defaults to 1 and its step to its purpose.
 # current carries today's columns, pre-delta the original table from before
 # no-mistakes added the delta columns, and no-invocations no table at all.
 seed_db() {
@@ -97,7 +98,8 @@ for n, line in enumerate(os.environ["SEED_ROWS"].splitlines()):
     elif f[0] == "run":
         db.execute("INSERT INTO runs VALUES (?, ?, ?, ?, ?)", (f[1], f[2], f[3], f[4], base + int(f[5])))
     elif f[0] == "inv":
-        row = {"id": "inv%03d" % n, "run_id": f[1], "step_name": f[2], "round": 1, "purpose": f[2],
+        row = {"id": "inv%03d" % n, "run_id": f[1], "step_name": f[14] if len(f) > 14 else f[2],
+               "round": int(f[13]) if len(f) > 13 else 1, "purpose": f[2],
                "agent": "fake", "session_mode": f[3], "started_at": base + n, "completed_at": base + n,
                "duration_ms": int(f[5]), "exit_status": f[4], "reasoning_tokens": 999}
         row.update(zip(tokens, map(value, f[6:10])))
@@ -172,6 +174,31 @@ EOF
     'the review purpose sums its rounds across runs'
   assert_equals 1 "$(wc -l < "$d/home/data/pipeline-spend.jsonl" | tr -d ' ')" 'the task is recorded as one ledger line'
   pass 'known spend, including failed and cancelled invocations, is attributed to the task that ran it'
+}
+
+test_each_run_counts_its_validation_fix_rounds() {
+  local d out
+  d=$(make_case fix-rounds)
+  # Run "rework": review needed two fixes (rounds 1-3) and CI one (rounds
+  # 1-2); test passed first time. Run "clean" passed every step in round 1.
+  seed_db "$d" current <<EOF
+repo r1 $d/project
+run rework r1 fm/task completed 100
+run clean r1 fm/task completed 200
+inv rework review cold ok 1 1 1 1 1 1 1 1 1 review
+inv rework review-fix resumed ok 1 1 1 1 1 1 1 1 2 review
+inv rework review resumed ok 1 1 1 1 1 1 1 1 2 review
+inv rework review-fix resumed ok 1 1 1 1 1 1 1 1 3 review
+inv rework review resumed ok 1 1 1 1 1 1 1 1 3 review
+inv rework test cold ok 1 1 1 1 1 1 1 1 1 test
+inv rework ci cold ok 1 1 1 1 1 1 1 1 2 ci
+inv clean review cold ok 1 1 1 1 1 1 1 1 1 review
+inv clean test cold ok 1 1 1 1 1 1 1 1 1 test
+EOF
+  out=$(recorded "$d") || fail "record failed for runs with fix rounds"
+  assert_equals '[["rework",3],["clean",0]]' "$(field "$out" '[.runs[] | [.id, .fix_rounds]]')" \
+    'each run counts one fix round per round past the first, summed over its steps'
+  pass 'each run records how many validation fix rounds it took'
 }
 
 test_repeated_review_rounds_in_a_resumed_session_are_not_double_counted() {
@@ -469,6 +496,7 @@ test_refusals() {
 }
 
 test_known_spend_including_failed_and_cancelled_is_attributed_to_the_task
+test_each_run_counts_its_validation_fix_rounds
 test_repeated_review_rounds_in_a_resumed_session_are_not_double_counted
 test_absent_spend_is_zero_or_unavailable_never_invented
 test_older_state_without_delta_columns_counts_only_provable_rounds
