@@ -35,3 +35,8 @@ Every primary, secondmate, and firstmate-repo worker session pays that contract 
 Whether a firstmate-repo worker could skip that load while primaries and secondmates keep it was investigated and deferred: root `AGENTS.md` is how every supervisor harness currently finds its contract, and no per-harness loading path has been shown safe to separate yet, so treat that boundary as unverified rather than settled.
 The ceiling leaves little headroom on purpose: an addition beyond a few lines is paid for by moving conditional detail out under the knowledge-placement tree in [`firstmate-coding-guidelines`](../.agents/skills/firstmate-coding-guidelines/SKILL.md), not by raising the number.
 Raise a ceiling only with a stated reason in the same change.
+
+Skill descriptions are the other always-loaded half: every harness that loads the project skills lists each skill's description in every session, because the descriptions are the trigger index.
+The inventory's `skillDescriptionByteBudget` caps the descriptions joined together at 7,600 bytes, about 2,534 estimated tokens, which was their measured size of 7,290 bytes plus a margin of about four percent when the ceiling was set.
+`bin/fm-skill-check.sh` enforces it together with each skill's required metadata and the generated index in `agent-skill-trigger-index`, and its header owns how the size is measured.
+A new or longer description is paid for by trimming another description to its load trigger, not by raising the number.

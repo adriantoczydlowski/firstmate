@@ -44,6 +44,9 @@
       "maxBytes": 45000
     }
   ],
+  "skillDescriptionByteBudget": {
+    "maxBytes": 7600
+  },
   "requiredOwnerPointers": [
     {
       "source": ".agents/skills/firstmate-coding-guidelines/SKILL.md",

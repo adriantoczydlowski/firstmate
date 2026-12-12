@@ -26,7 +26,14 @@ make_world() {
   printf 'captain\n' > "$home/data/captain.md"
   printf 'shared\n' > "$home/data/captain-shared.md"
   printf 'learnings\n' > "$home/data/learnings.md"
+  write_skill "$root" demo 'Load before a demo runs.'
   printf '%s|%s\n' "$root" "$home"
+}
+
+write_skill() {  # <root> <name> <description>
+  mkdir -p "$1/.agents/skills/$2"
+  printf -- '---\nname: %s\ndescription: %s\nuser-invocable: false\nmetadata:\n  internal: true\n---\n' \
+    "$2" "$3" > "$1/.agents/skills/$2/SKILL.md"
 }
 
 run_check() {
@@ -124,6 +131,42 @@ test_gradual_growth_below_daily_threshold_is_reported_cumulatively() {
   [ "$(status_part "$result")" = 0 ] || fail "post-report check failed: $(output_part "$result")"
   out=$(output_part "$result")
   [ -z "$out" ] || fail "reported growth was repeated after the baseline was rebased: $out"
+}
+
+test_skill_description_growth_is_reported_from_the_joined_descriptions() {
+  local rec root home result out long
+  rec=$(make_world skill-growth)
+  root=${rec%%|*}
+  home=${rec#*|}
+  result=$(run_check "$root" "$home" 1000)
+  [ -z "$(output_part "$result")" ] || fail "skill description baseline should stay silent: $(output_part "$result")"
+  assert_grep $'skill-descriptions\tskill-descriptions\tpresent\t24\t24' "$home/state/.startup-growth-check" \
+    "baseline did not record the joined description bytes"
+  # A body-only change costs no always-loaded bytes, so it must stay silent.
+  add_bytes "$root/.agents/skills/demo/SKILL.md" 4000
+  result=$(run_check "$root" "$home" 87401)
+  [ "$(status_part "$result")" = 0 ] || fail "skill body growth check failed: $(output_part "$result")"
+  [ -z "$(output_part "$result")" ] || fail "skill body growth was reported as description growth: $(output_part "$result")"
+  long=$(printf 'Load before %0600d runs.' 0)
+  write_skill "$root" other "$long"
+  result=$(run_check "$root" "$home" 173802)
+  [ "$(status_part "$result")" = 0 ] || fail "skill description growth check failed: $(output_part "$result")"
+  out=$(output_part "$result")
+  assert_contains "$out" 'skill description growth +' "joined description growth was not reported"
+  assert_contains "$out" 'ceiling owner=bin/fm-skill-check.sh' "description growth did not name the ceiling owner"
+}
+
+test_unparseable_skill_metadata_is_reported() {
+  local rec root home result out
+  rec=$(make_world skill-unreadable)
+  root=${rec%%|*}
+  home=${rec#*|}
+  printf 'no front matter\n' > "$root/.agents/skills/demo/SKILL.md"
+  result=$(run_check "$root" "$home" 1000)
+  [ "$(status_part "$result")" = 0 ] || fail "unreadable skill check failed: $(output_part "$result")"
+  out=$(output_part "$result")
+  assert_contains "$out" 'unreadable tracked skill-descriptions owner=bin/fm-skill-check.sh' \
+    "unparseable skill metadata was not reported"
 }
 
 test_printed_memory_growth_is_reported_without_entering_the_budget_total() {
@@ -424,7 +467,8 @@ make_isolated_bin() {  # <name> <register-exit-code>
   mkdir -p "$bin"
   cp "$ROOT/bin/fm-startup-growth-check.sh" "$ROOT/bin/fm-pr-lib.sh" \
     "$ROOT/bin/fm-startup-memory-budget-lib.sh" "$ROOT/bin/fm-line-cap-lib.sh" \
-    "$ROOT/bin/fm-check-lib.sh" "$ROOT/bin/fm-startup-memory-budget.sh" "$bin/"
+    "$ROOT/bin/fm-check-lib.sh" "$ROOT/bin/fm-startup-memory-budget.sh" \
+    "$ROOT/bin/fm-skill-check.sh" "$bin/"
   if [ "$code" = 0 ]; then
     cp "$ROOT/bin/fm-check-register.sh" "$bin/fm-check-register.sh"
   else
@@ -607,6 +651,8 @@ test_initial_baseline_is_silent_and_records_metadata
 test_same_day_poll_does_not_touch_surfaces
 test_due_growth_reports_once_and_dedupes
 test_gradual_growth_below_daily_threshold_is_reported_cumulatively
+test_skill_description_growth_is_reported_from_the_joined_descriptions
+test_unparseable_skill_metadata_is_reported
 test_printed_memory_growth_is_reported_without_entering_the_budget_total
 test_first_content_of_an_optional_file_is_baselined_silently
 test_established_baseline_survives_disappearance_and_restoration
