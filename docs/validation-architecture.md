@@ -82,8 +82,8 @@ TypeScript outside the Pi extensions gets the syntax check only, and the Markdow
 - Harness-dependent checks need both a portable regression and a live guard against the real vendor tool: the `firstmate-coding-guidelines` "Harness-dependent checks" section owns the rule, `fm_live_gate` in [`tests/lib.sh`](../tests/lib.sh) owns live gating, and [runtime-backends verification](verification/runtime-backends.md) records dated results.
 - Every pull request passes the no-mistakes pipeline, whose test step runs targeted, intent-driven validation and publishes evidence: [`.no-mistakes.yaml`](../.no-mistakes.yaml); a required check proves the pipeline ran: [`.github/workflows/no-mistakes-required.yml`](../.github/workflows/no-mistakes-required.yml).
 
-Verification is example-based, plus one periodic, opt-in mutation probe that proves the safety-guard suites catch a weakened refusal: [`bin/fm-mutation-probe.sh`](../bin/fm-mutation-probe.sh), [`.github/workflows/mutation-probe.yml`](../.github/workflows/mutation-probe.yml), and its [last run](verification/safety-guard-mutation.md).
-There are no property-based, fuzzing, or formal checks.
+Verification is example-based, plus property-based suites for the status-line, steering-inbox, and wake-acknowledgement wire formats (generator harness in [`tests/lib.sh`](../tests/lib.sh)) and one periodic, opt-in mutation probe that proves the safety-guard suites catch a weakened refusal: [`bin/fm-mutation-probe.sh`](../bin/fm-mutation-probe.sh), [`.github/workflows/mutation-probe.yml`](../.github/workflows/mutation-probe.yml), and its [last run](verification/safety-guard-mutation.md).
+There are no fuzzing or formal checks.
 The pipeline's agent-driven test step sits on the boundary with layer 5 because it spends tokens.
 
 ### 4. Runtime and observability

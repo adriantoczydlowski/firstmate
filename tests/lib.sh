@@ -8,7 +8,8 @@
 # It provides the boilerplate every test file used to re-roll: ok/not-ok
 # reporters, TAP plan and completion (fm_test_run), a self-cleaning temp root,
 # fakebin/PATH-shim helpers, deterministic git identity and fixture builders,
-# state/<id>.meta writers, and the common string/exit-code/file assertions. Shared fake-toolchain and spawn-world
+# state/<id>.meta writers, the seeded generator property-based suites use, and
+# the common string/exit-code/file assertions. Shared fake-toolchain and spawn-world
 # builders live in tests/fixtures.sh; wake-queue mocks in wake-helpers.sh;
 # secondmate-lifecycle mocks in secondmate-helpers.sh; supervision-host
 # fixtures in supervision-host-helpers.sh. Suite-specific fakes
@@ -207,6 +208,99 @@ fm_test_launch_command() {  # <launch>
     command=${command#*; }
   done
   printf '%s' "$command"
+}
+
+# --- property-based generation ----------------------------------------------
+#
+# A property is a claim checked over many generated inputs instead of a few
+# chosen ones; the tests/*-properties.test.sh suites use it for the wire formats
+# many scripts parse. fm_prop_check <property-function> <default-runs> calls the
+# function once per case, each in its own subshell after reseeding the generator
+# with that case's seed, so every case is independent and replayable alone. A
+# case falsifies the property by calling fail or exiting nonzero; fm_prop_check
+# then fails naming the case, its seed, and the exact command that replays it.
+#
+# FM_PROP_RUNS overrides every property's case count. FM_PROP_SEED fixes the
+# first case's seed, and each later case's seed is derived from the one before,
+# so FM_PROP_SEED=<printed seed> FM_PROP_RUNS=1 replays exactly the failing case.
+# Unset, the seed is fresh on every run, so repeated runs explore new inputs.
+#
+# The generator is a 31-bit linear congruential generator in shell arithmetic,
+# not $RANDOM, whose sequence for a given seed is not promised across bash
+# releases; a printed seed replays the same case under stock macOS bash 3.2 and
+# bash 5. Every generator assigns to a caller-named variable instead of printing,
+# because a command substitution runs in a subshell whose generator state is
+# lost. Do not name that variable like a generator local (all start __fm_prop_).
+FM_PROP_STATE=1
+
+fm_prop_seed() {  # <seed>
+  case "$1" in ''|*[!0-9]*) fail "fm_prop_seed: seed must be a non-negative integer: $1" ;; esac
+  FM_PROP_STATE=$(( 10#$1 % 2147483648 ))
+}
+
+fm_prop_next() {
+  FM_PROP_STATE=$(( (FM_PROP_STATE * 1103515245 + 12345) % 2147483648 ))
+}
+
+# An integer in [0, bound). The low bits of this generator cycle quickly, so
+# the draw uses the high ones.
+fm_prop_int() {  # <out-var> <bound>
+  [ "$2" -gt 0 ] || fail "fm_prop_int: bound must be positive: $2"
+  fm_prop_next
+  printf -v "$1" '%s' "$(( (FM_PROP_STATE >> 8) % $2 ))"
+}
+
+# One of the given choices.
+fm_prop_pick() {  # <out-var> <choice>...
+  local __fm_prop_out=$1 __fm_prop_i
+  shift
+  [ "$#" -gt 0 ] || fail "fm_prop_pick: no choices"
+  fm_prop_int __fm_prop_i "$#"
+  shift "$__fm_prop_i"
+  printf -v "$__fm_prop_out" '%s' "$1"
+}
+
+# 0 with probability <percent> out of 100.
+fm_prop_chance() {  # <percent>
+  local __fm_prop_roll
+  fm_prop_int __fm_prop_roll 100
+  [ "$__fm_prop_roll" -lt "$1" ]
+}
+
+# A concatenation of up to <max-atoms> atoms drawn from the given list (zero
+# atoms included). Atoms are whole strings, so a list may mix single bytes,
+# multibyte characters, and grammar fragments such as "[key=x]".
+fm_prop_string() {  # <out-var> <max-atoms> <atom>...
+  local __fm_prop_out=$1 __fm_prop_max=$2 __fm_prop_n __fm_prop_s='' __fm_prop_atom
+  shift 2
+  fm_prop_int __fm_prop_n "$((__fm_prop_max + 1))"
+  while [ "$__fm_prop_n" -gt 0 ]; do
+    fm_prop_pick __fm_prop_atom "$@"
+    __fm_prop_s=$__fm_prop_s$__fm_prop_atom
+    __fm_prop_n=$((__fm_prop_n - 1))
+  done
+  printf -v "$__fm_prop_out" '%s' "$__fm_prop_s"
+}
+
+fm_prop_check() {  # <property-function> <default-runs>
+  local __fm_prop_fn=$1 __fm_prop_runs=${FM_PROP_RUNS:-$2} __fm_prop_seed=${FM_PROP_SEED:-}
+  local __fm_prop_case=1
+  case "$__fm_prop_runs" in ''|*[!0-9]*|0) fail "fm_prop_check: FM_PROP_RUNS must be a positive integer" ;; esac
+  case "$__fm_prop_seed" in
+    '') __fm_prop_seed=$(( ((RANDOM << 16) ^ (RANDOM << 1) ^ $$) % 2147483648 )) ;;
+    *[!0-9]*) fail "fm_prop_check: FM_PROP_SEED must be a non-negative integer" ;;
+    *) __fm_prop_seed=$(( 10#$__fm_prop_seed % 2147483648 )) ;;
+  esac
+  while [ "$__fm_prop_case" -le "$__fm_prop_runs" ]; do
+    if ! ( fm_prop_seed "$__fm_prop_seed" && "$__fm_prop_fn" ); then
+      fail "$__fm_prop_fn falsified at case $__fm_prop_case of $__fm_prop_runs; replay it with FM_PROP_SEED=$__fm_prop_seed FM_PROP_RUNS=1 bash $0"
+    fi
+    # A second, unrelated recurrence picks the next case's seed. Taking the
+    # generator's own next state would start the next case one draw along this
+    # case's sequence, replaying nearly the same inputs shifted by one.
+    __fm_prop_seed=$(( (__fm_prop_seed * 69069 + 907633385) % 2147483648 ))
+    __fm_prop_case=$((__fm_prop_case + 1))
+  done
 }
 
 # --- self-cleaning temp root ------------------------------------------------
