@@ -1,0 +1,55 @@
+name: Safety guard mutation probe
+
+# Periodic, opt-in probe that weakens each safety guard's refusal branch and
+# confirms a behavior suite fails (bin/fm-mutation-probe.sh owns the catalog
+# and verdicts). It never runs on pull requests or pushes. The weekly schedule
+# runs only in a repository that sets the variable FM_MUTATION_PROBE to 1;
+# a manual run is always available from the Actions tab.
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Mutation probe
+    runs-on: ubuntu-24.04
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.FM_MUTATION_PROBE == '1' }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # The probed suites read the code root's full history.
+          fetch-depth: 0
+      - name: Require tmux for the probed suites
+        run: |
+          set -eu
+          command -v tmux >/dev/null || {
+            echo "::error::tmux is required by the probed suites"
+            exit 1
+          }
+          tmux -V
+      - name: Install tasks-axi for the teardown and merge suites
+        run: |
+          set -eu
+          npm install -g tasks-axi
+          tasks-axi --version
+      - name: Run the mutation probe
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/fm-mutation-probe"
+          bin/fm-mutation-probe.sh --work-dir "$RUNNER_TEMP/fm-mutation-probe" \
+            | tee "$RUNNER_TEMP/fm-mutation-probe.out"
+      - name: Upload probe output and kept suite logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fm-mutation-probe
+          path: |
+            ${{ runner.temp }}/fm-mutation-probe.out
+            ${{ runner.temp }}/fm-mutation-probe/*/logs/
+          if-no-files-found: warn
