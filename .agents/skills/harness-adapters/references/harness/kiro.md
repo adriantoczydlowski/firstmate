@@ -5,7 +5,8 @@ It was re-verified on 2026-10-29 with kiro-cli 2.35.1 on Linux through tmux, wit
 Verified as a CREWMATE and SCOUT adapter only; `../../../../../bin/fm-spawn.sh` refuses a secondmate launch on it because `../../../../../docs/supervision-protocols/` carries no kiro wake protocol.
 `../../../../../docs/verification/kiro.md` owns how every fact below was established and what is still unproven.
 
-**V2 only.** The launch pins `--agent-engine v2`, the AL2-supported engine. The v3/KAS engine is out of scope and untested here: it is unsupported on this Amazon Linux 2 host and its hooks are not yet at parity, so carry no v3 behaviour into this adapter.
+**V2 only.** The launch pins `--agent-engine v2`, the AL2-supported engine.
+The v3/KAS engine is out of scope and untested here: it is unsupported on this Amazon Linux 2 host and its hooks are not yet at parity, so carry no v3 behaviour into this adapter.
 
 ## Operating facts
 

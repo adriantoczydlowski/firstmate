@@ -1,0 +1,10 @@
+# Existing tests that read implementation source bytes from bin/, recorded when
+# bin/fm-style-check.sh began rejecting new ones.  Do not add entries: assert
+# the subject's behavior instead, and remove an entry once its test stops
+# reading the source.  Format: <test path><TAB><line, surrounding whitespace removed>.
+tests/fm-pr-check-security.test.sh	! cmp -s "$POLL" "$state/task-a.check.sh" || fail "$scenario did not change the template"
+tests/fm-pr-check-security.test.sh	cmp -s "$POLL" "$dir/home/state/$id.check.sh" || fail "concurrent publication check bytes changed"
+tests/fm-pr-check-security.test.sh	cmp -s "$POLL" "$dir/home/state/task-a.check.sh" || fail "published check was not byte-for-byte static"
+tests/fm-pr-check-security.test.sh	cmp -s "$POLL" "$state/task-a.check.sh" || fail "renumber fixture changed the check bytes"
+tests/fm-session-lock-ps-denied.test.sh	sed 's/^P_PID_OFF = 40$/P_PID_OFF = 4/' "$ROOT/bin/fm-procinfo.py" > "$mutated"
+tests/fm-trace-context-lib.test.sh	LIB_CODE=$(sed 's/#.*$//' "$ROOT/bin/fm-trace-context-lib.sh")
