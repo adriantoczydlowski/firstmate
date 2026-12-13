@@ -25,7 +25,8 @@ document:
 # Pin lint to the same owner CI invokes instead of leaving it to no-mistakes'
 # default handling, which does not invoke the repository's canonical lint gate.
 # `bin/fm-lint.sh` owns the context-sensitive ShellCheck modes and GitHub
-# workflow lint via pinned actionlint in `bin/fm-lint-workflows.sh`.
+# workflow lint via pinned actionlint in `bin/fm-lint-workflows.sh`;
+# `bin/fm-lint-nonshell.sh` owns the non-shell syntax and type checks.
 # Invocation wiring is asserted by `tests/fm-lint.test.sh` and
 # `tests/fm-lint-workflows.test.sh`.
 #
@@ -33,7 +34,7 @@ document:
 # The existing type-regression owner also runs in the required portable CI lane.
 # Keep commands.test absent; the firstmate-coding-guidelines skill owns this policy.
 commands:
-  lint: 'bin/fm-lint.sh && bash tests/fm-pi-primary-types.test.sh'
+  lint: 'bin/fm-lint.sh && bin/fm-lint-nonshell.sh && bash tests/fm-pi-primary-types.test.sh'
 
 # Publish each run's test evidence to the orphan no-mistakes/evidence branch linked from the PR.
 # The evidence is not committed to the feature or default branch.

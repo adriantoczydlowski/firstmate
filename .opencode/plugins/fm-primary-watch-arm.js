@@ -412,6 +412,7 @@ async function scheduleRetry(paths, sessionID, client, reason, predecessorArmPid
 function spawnArm(paths, sessionID, client, predecessorArmPid = "") {
   setArmStatus("starting");
   const hostMode = hostModeEnabled(paths);
+  /** @type {NodeJS.ProcessEnv} */
   const env = {
     ...process.env,
     FM_HOME: paths.home,

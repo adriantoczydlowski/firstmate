@@ -68,10 +68,11 @@ Cross-script contracts such as status lines, meta files, and inbox records are s
 
 - Shell lint with one pinned ShellCheck version, workflow lint with pinned actionlint, and the backend-purity check: [`bin/fm-lint.sh`](../bin/fm-lint.sh), the single lint owner that CI and the pipeline's lint step both run; [`CONTRIBUTING.md`](../CONTRIBUTING.md#repo-conventions) gives the entry points.
 - Pi TypeScript extensions are type-checked against supported Pi releases: [`tests/fm-pi-primary-types.test.sh`](../tests/fm-pi-primary-types.test.sh), run in the same lint step.
+- JavaScript, TypeScript, and Python syntax, plus a type check of the runtime JavaScript that holds the pre-tool guards' command policies: [`bin/fm-lint-nonshell.sh`](../bin/fm-lint-nonshell.sh), run in the same lint step.
 - Documentation classification, link targets, owner pointers, and always-loaded byte ceilings: [`bin/fm-doc-audience-check.sh`](../bin/fm-doc-audience-check.sh), with [documentation audiences](documentation-audiences.md) owning the policy.
 - Repository invariants such as the `CLAUDE.md` pointer file, the `.claude/skills` symlink, and untracked personal fleet paths: the `invariants` job in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 
-TypeScript, JavaScript, and Python outside the Pi extensions have no type check or lint, and the Markdown house style rules in `firstmate-coding-guidelines` are enforced only as prose.
+TypeScript outside the Pi extensions gets the syntax check only, and the Markdown house style rules in `firstmate-coding-guidelines` are enforced only as prose.
 
 ### 3. Verification
 

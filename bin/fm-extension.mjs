@@ -139,6 +139,7 @@ class HostError extends Error {
   }
 }
 
+/** @returns {never} */
 function fail(code, message) {
   throw new HostError(code, message);
 }

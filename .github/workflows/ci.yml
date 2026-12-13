@@ -101,6 +101,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/fm-lint"
           bin/fm-lint.sh --partition "${{ matrix.partition }}of${{ strategy.job-total }}" \
             --telemetry "$RUNNER_TEMP/fm-lint/partition-${{ matrix.partition }}.tsv"
+      # bin/fm-lint-nonshell.sh owns the non-shell syntax and type checks and
+      # its pinned compiler; one partition runs it so the matrix does not repeat it.
+      - name: Lint non-shell code
+        if: matrix.partition == 1
+        run: bin/fm-lint-nonshell.sh
       - name: Upload lint telemetry
         if: always()
         uses: actions/upload-artifact@v4

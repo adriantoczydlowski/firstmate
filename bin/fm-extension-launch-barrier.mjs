@@ -19,6 +19,7 @@ const STARTUP_WAIT_MS = 5000;
 const MAX_CONTROL_BYTES = 16384;
 const POLL_MS = 20;
 
+/** @returns {never} */
 function die(message) {
   process.stderr.write(`extension launch barrier: ${message}\n`);
   process.exit(125);
