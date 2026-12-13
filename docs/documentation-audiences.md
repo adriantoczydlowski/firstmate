@@ -32,8 +32,9 @@ For every changed prose surface, review its audience, authoritative owner, curre
 
 The inventory's `alwaysLoadedByteBudgets` caps the byte size of an always-loaded agent contract, and the check fails naming the size, the ceiling, and the remediation.
 `AGENTS.md` is capped at 45,000 bytes, which the startup-memory estimate `ceil(UTF-8 bytes / 3)` ([`configuration.md`](configuration.md#startup-memory-budget-configstartup-memory-budget)) puts at 15,000 tokens: twice the default 7,500-token budget for the three startup memory files combined.
-Every primary, secondmate, and firstmate-repo worker session pays that contract in full, so it gets a fixed multiple of the memory budget rather than an unbounded allowance.
-Whether a firstmate-repo worker could skip that load while primaries and secondmates keep it was investigated and deferred: root `AGENTS.md` is how every supervisor harness currently finds its contract, and no per-harness loading path has been shown safe to separate yet, so treat that boundary as unverified rather than settled.
+Every primary and secondmate session pays that contract in full, so it gets a fixed multiple of the memory budget rather than an unbounded allowance.
+A ship or scout launched into a worktree of the firstmate repository skips it on Claude Code and Codex, because its brief's worker role contract replaces the supervisor contract and the load only adds cost and a conflicting identity; `bin/fm-spawn.sh` owns the launch flags, and [`verification/runtime-backends.md`](verification/runtime-backends.md#firstmate-repo-worker-contract-skip) records the per-harness proof and the measured saving of about 15,000 tokens per Claude Code session.
+A firstmate-repo worker on any other harness still pays the full contract until that harness's skip is proven the same way.
 The ceiling leaves little headroom on purpose: an addition beyond a few lines is paid for by moving conditional detail out under the knowledge-placement tree in [`firstmate-coding-guidelines`](../.agents/skills/firstmate-coding-guidelines/SKILL.md), not by raising the number.
 Raise a ceiling only with a stated reason in the same change.
 
