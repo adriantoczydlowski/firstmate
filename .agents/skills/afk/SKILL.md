@@ -67,7 +67,8 @@ Hold-for-return is the default and the only reach profile this release records: 
 
 ## How to exit: the return
 
-No `/back` is needed. The first genuine message is the return signal:
+No `/back` is needed.
+The first genuine message is the return signal:
 
 - A message that is none of the internal forms below, and **not** starting with `/afk` -> the captain is back.
   Run `bin/fm-afk-return.sh` before acting on the message that brought the captain back.
@@ -119,11 +120,9 @@ For other harnesses, the operational prefix travels with the message text; neith
 
 ### Busy-guard and composer guard
 
-The daemon never injects into an in-use pane. T3 Code has no composer and uses
-the native status and turn transport owned by
-[`docs/t3code-backend.md`](../../../docs/t3code-backend.md#away-mode). Two
-checks run before every pane injection, dispatched through `bin/fm-backend.sh`
-for the supervisor's own backend (see [supervisor backend configuration](../../../docs/configuration.md#away-mode-supervisor-backend-fm_supervisor_backend--fm_supervisor_target)):
+The daemon never injects into an in-use pane.
+T3 Code has no composer and uses the native status and turn transport owned by [`docs/t3code-backend.md`](../../../docs/t3code-backend.md#away-mode).
+Two checks run before every pane injection, dispatched through `bin/fm-backend.sh` for the supervisor's own backend (see [supervisor backend configuration](../../../docs/configuration.md#away-mode-supervisor-backend-fm_supervisor_backend--fm_supervisor_target)):
 
 - **Primary-pane busy guard** - `pane_is_busy` trusts the backend's native `busy` when available, otherwise matches rendered output against only the detected primary harness's signature.
   This narrow delivery guard never classifies a recorded worker task and never uses a global union of vendor patterns.
@@ -182,7 +181,8 @@ Classify each wake this way, applying the steering-inbox exception before status
   With no unreported actionable event, the wake self-handles, and the current declaration outranks an enriched possible-wedge reason so it never escalates on the `FM_STALE_ESCALATE_SECS` cadence.
   If a declared external wait is still declared past `FM_PAUSE_RESURFACE_SECS` (default four hours), housekeeping sends one recheck and resets the pause window, unless the home's `config/pause-ceiling` flag turns an overdue pause into one keyed decision ([configuration](../../../docs/configuration.md#pause-ceiling-configpause-ceiling)); a wait on the captain is never rechecked in any posture, and while the posture record exists it is not surfaced at all.
   The window ages against the crew's own latest status line, so only a status append that stops declaring the wait ends this routing and restores wedge detection.
-- `check` -> always escalate. Check scripts print only when firstmate should wake.
+- `check` -> always escalate.
+  Check scripts print only when firstmate should wake.
 - `stale` with a terminal status, a bare legacy captain-relevant line, or an unrecognized status prefix such as `parked:` -> escalate.
   Nonterminal progress remains transient even when its prose contains a legacy free-text token or its seen-status marker already matches, so record a marker and self-handle.
   If the pane is still idle past `FM_STALE_ESCALATE_SECS` (default 240s), housekeeping escalates it as a possible wedge.

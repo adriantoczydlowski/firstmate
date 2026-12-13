@@ -39,7 +39,8 @@ With the claim in place `agent get` still answers `agent_not_found` after exit a
 
 ## Composer and steering
 
-`../../../../../bin/fm-composer-lib.sh` owns the verified bordered `›` composer, whose rounded top rule carries the session title and whose idle placeholder is `Type your message...` (`Type to queue message...` while a turn runs), drawn as a reverse-video cursor cell then dim text. The classifier accepts that titled top rule only when the caller proves the pane's foreground process is Cortex (the `cortex=1` capability: tmux's exact process name, Herdr's native agent probe), so a titled box on any other pane stays ambiguous.
+`../../../../../bin/fm-composer-lib.sh` owns the verified bordered `›` composer, whose rounded top rule carries the session title and whose idle placeholder is `Type your message...` (`Type to queue message...` while a turn runs), drawn as a reverse-video cursor cell then dim text.
+The classifier accepts that titled top rule only when the caller proves the pane's foreground process is Cortex (the `cortex=1` capability: tmux's exact process name, Herdr's native agent probe), so a titled box on any other pane stays ambiguous.
 The `>> bypass safeguards  |  teams: off  |  plan: off ...` mode line under the box is furniture, and its wording follows the terminal width.
 Cortex parks the terminal cursor in the first column of the blank row under its footer, so on tmux the cursor-anchored read cannot find the composer and `../../../../../bin/fm-tmux-lib.sh` reads the pane cursorlessly for a foreground process named exactly `cortex`; Herdr's read is cursorless already.
 `../../../../../bin/fm-spawn.sh` refuses a cortex launch on zellij, cmux, orca, paseo, rex, and t3code, which supply no Cortex pane identity to prove the titled composer empty.

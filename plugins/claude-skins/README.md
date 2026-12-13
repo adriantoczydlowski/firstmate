@@ -16,7 +16,7 @@ The folder keeps the requested `claude-skins` name.
 | `sensei` | rounded vermillion border on parchment | `◆` | Breathing, Grinding ink, Practicing | Practiced for 7s |
 | `mission-control` | double amber border on navy | `▸` | Go for launch, Telemetry nominal | Burned for 7s |
 
-- `/skin <name>` puts a skin on and answers with its welcome line, such as "Another case. The terminal flickers to life."
+- `/skin <name>` puts a skin on and answers with its welcome line, such as `Another case. The terminal flickers to life.`
 - `/skin` with no name lists the skins and marks the active one.
 - `/skin default` (or `off`) returns to Claude Code's own look, with the outgoing skin's goodbye line.
 - The prompt hint line ends with `skin: <name>` while a skin is active.
