@@ -636,6 +636,10 @@ jobs:
             printf '%s\n' "$tracked"
             exit 1
           fi
+      - name: House style must hold
+        # bin/fm-style-check.sh owns the rules: one sentence per line and no
+        # em dash in Markdown, and no bin/ source-byte reads in tests.
+        run: bin/fm-style-check.sh
 
   # The Full suite verdict: one check that fails until an outside PR has the
   # full-ci go-ahead and otherwise fails when any lane failed or was cancelled.

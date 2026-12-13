@@ -6,15 +6,19 @@ The live drift guard `tests/fm-kiro-signals-live-e2e.test.sh` (family `live-harn
 It is opt-in and submits real prompts, so its runtime is unbounded and it is run deliberately rather than from a validation step.
 The portable regression `tests/fm-kiro-harness.test.sh` is what CI enforces, and it does not cover the vendor-rendered surface, so a green suite is not evidence that these signals still work.
 
-Scope: V2 engine only (`--agent-engine v2`). The v3/KAS engine is out of scope and was not exercised: it is unsupported on this Amazon Linux 2 host and its hooks are not yet at parity.
+Scope: V2 engine only (`--agent-engine v2`).
+The v3/KAS engine is out of scope and was not exercised: it is unsupported on this Amazon Linux 2 host and its hooks are not yet at parity.
 
 ## Environment
 
 - Date: 2026-09-13.
 - Host: Amazon Linux 2 (Linux 5.10, x86_64).
 - Tool: `kiro-cli 2.21.4`, installed via toolbox at `~/.toolbox/bin/kiro-cli` (a bash sandbox shim that runs `aim sandbox --client kiro-cli`, whose descendant is the compiled bun/node binary).
-- Auth: a signed-in account. On this Amazon Linux 2 host auth state lives in the XDG data dir `~/.local/share/kiro-cli/data.sqlite3`, not under `KIRO_HOME`. That path does not exist on macOS, so both the location and the untouched-by-relocation premise resting on it are Amazon Linux 2 measurements only - see "What is NOT verified" for the macOS gap and what it costs.
-- Three measurements in this record rest on later builds: the idle composer's placeholder colour (`38;2;158;158;158`) and its 256-colour encoding (`38;5;247`) were measured on `kiro-cli 2.21.5` on macOS, and the default-foreground idle row with its `↵` hint was measured on `kiro-cli 2.28.0`. Every other claim here was measured on 2.21.4 on the Amazon Linux 2 host above.
+- Auth: a signed-in account.
+  On this Amazon Linux 2 host auth state lives in the XDG data dir `~/.local/share/kiro-cli/data.sqlite3`, not under `KIRO_HOME`.
+  That path does not exist on macOS, so both the location and the untouched-by-relocation premise resting on it are Amazon Linux 2 measurements only - see "What is NOT verified" for the macOS gap and what it costs.
+- Three measurements in this record rest on later builds: the idle composer's placeholder colour (`38;2;158;158;158`) and its 256-colour encoding (`38;5;247`) were measured on `kiro-cli 2.21.5` on macOS, and the default-foreground idle row with its `↵` hint was measured on `kiro-cli 2.28.0`.
+  Every other claim here was measured on 2.21.4 on the Amazon Linux 2 host above.
 - Re-verification: 2026-10-29 on `kiro-cli 2.35.1` (native x86-64 ELF at `~/.local/bin/kiro-cli`, no toolbox wrapper) on WSL2 Linux 6.18, through tmux 3.6 and Herdr 0.9.5.
   Auth is the signed-in account's state under `~/.local/share/kiro-cli`, untouched by `KIRO_HOME` relocation.
   "2026-10-29 re-verification on kiro-cli 2.35.1" below owns that run, and where it disagrees with a 2.21.4 observation above it supersedes it.
@@ -83,15 +87,20 @@ Seeding that setting into the per-task `KIRO_HOME` suppresses the modal, and a p
 ## Rendered surface (V2 TUI)
 
 - Composer glyph: `›` (U+203A), the same glyph codex draws.
-- Idle placeholder: `ask a question or describe a task` (followed by a `↵` hint), drawn in truecolor near-gray `38;2;158;158;158` at luminance 158. That clears the shared 128 ghost ceiling, so the kiro-scoped near-achromatic ceiling in `fm_composer_strip_ghost` is what strips it back to the bare glyph on a styled capture. kiro-cli 2.28.0 draws the same row in the default foreground, which no stripper removes; the `↵` hint, which typed input never renders (verified live on 2.28.0), is what `FM_COMPOSER_HINTED_IDLE_RE_DEFAULT` matches, so that row and an unstyled capture read `empty` while the placeholder words typed as input read `pending`. A cursorless read stops the composer at that hinted row, so the `/copy to clipboard` footer below it is never taken for wrapped input.
-- Busy footer: `› Kiro is working · Type to steer · Ctrl+S to queue`. The delivery guard matches the harness-named `Kiro is working` literal anchored to the `›` footer row (so output that only mentions the phrase is never busy), not the bare `esc to cancel` token kiro also renders in its tool region and shares with agy. It is never a recorded worker state, and its one reachable consumer is the harness-less union in `FM_DELIVERY_BUSY_REGEX_DEFAULT` that the tmux submit core reads to acknowledge a submit.
+- Idle placeholder: `ask a question or describe a task` (followed by a `↵` hint), drawn in truecolor near-gray `38;2;158;158;158` at luminance 158.
+  That clears the shared 128 ghost ceiling, so the kiro-scoped near-achromatic ceiling in `fm_composer_strip_ghost` is what strips it back to the bare glyph on a styled capture. kiro-cli 2.28.0 draws the same row in the default foreground, which no stripper removes; the `↵` hint, which typed input never renders (verified live on 2.28.0), is what `FM_COMPOSER_HINTED_IDLE_RE_DEFAULT` matches, so that row and an unstyled capture read `empty` while the placeholder words typed as input read `pending`.
+  A cursorless read stops the composer at that hinted row, so the `/copy to clipboard` footer below it is never taken for wrapped input.
+- Busy footer: `› Kiro is working · Type to steer · Ctrl+S to queue`.
+  The delivery guard matches the harness-named `Kiro is working` literal anchored to the `›` footer row (so output that only mentions the phrase is never busy), not the bare `esc to cancel` token kiro also renders in its tool region and shares with agy.
+  It is never a recorded worker state, and its one reachable consumer is the harness-less union in `FM_DELIVERY_BUSY_REGEX_DEFAULT` that the tmux submit core reads to acknowledge a submit.
 `FM_DELIVERY_KIRO_BUSY_REGEX_DEFAULT` is registered per the fleet convention that every verified harness declares its own signature, and has no caller today: away-mode injection reads the primary harness and the pending-reply observation reads a secondmate's harness, neither of which kiro can ever be.
 
 ## Control
 
 - Interrupt: a single `Escape` prints `● Cancelled ...` and returns a clean idle composer with no repollution, so no clear key follows.
 - Exit: `/quit` prints `Session ended.` then `Resume with: kiro-cli --resume-id <session-id>`.
-- Resume: `--resume-id <id>` (id from the exit line) or `--resume` (most recent for the cwd); sessions live under the per-task `KIRO_HOME`. Firstmate automates only `relaunch` from the durable brief.
+- Resume: `--resume-id <id>` (id from the exit line) or `--resume` (most recent for the cwd); sessions live under the per-task `KIRO_HOME`.
+  Firstmate automates only `relaunch` from the durable brief.
 
 ## Detection and liveness
 
@@ -100,7 +109,8 @@ Seeding that setting into the per-task `KIRO_HOME` suppresses the modal, and a p
 
 ## Model and effort
 
-- `kiro-cli chat --agent-engine v2 --list-models -f json` returns `{"models":[{"model_id":"<id>"},...],"default_model":"auto"}`; ids are bare (`auto`, `claude-opus-5`, ...). The spawn refuses a requested id a reachable listing omits, and launches unvalidated with a notice when the listing is unreachable, hung, or yields no `model_id` at all (a renamed field or an empty catalog establishes nothing about whether the model exists).
+- `kiro-cli chat --agent-engine v2 --list-models -f json` returns `{"models":[{"model_id":"<id>"},...],"default_model":"auto"}`; ids are bare (`auto`, `claude-opus-5`, ...).
+  The spawn refuses a requested id a reachable listing omits, and launches unvalidated with a notice when the listing is unreachable, hung, or yields no `model_id` at all (a renamed field or an empty catalog establishes nothing about whether the model exists).
 - `--effort` accepts `low|medium|high|xhigh|max` (per `kiro-cli chat --help`), so the full shared vocabulary passes through.
 
 ## Live guard result
@@ -221,9 +231,22 @@ A settled-pane union negative also has to run after a tool-call turn settles, be
 ## What is NOT verified
 
 - The v3/KAS engine (out of scope; unsupported on AL2, hooks not yet at parity).
-- Where kiro carries auth on macOS, and so whether relocating `KIRO_HOME` leaves it intact there. The XDG path in Environment is an Amazon Linux 2 measurement; `~/.local/share/kiro-cli` does not exist on macOS, so the untouched-by-relocation premise the spawn launches on has no macOS evidence at all. It stays unestablished on purpose rather than by oversight: settling it means probing a credential store, and that store is the operator's alone and is not ours to inspect. The cost is concrete. A kiro worker spawned on macOS may hit an interactive auth prompt, and a prompt nobody is present to answer makes the harness unusable UNATTENDED on that platform - which is the only way this fleet runs it. Do not read the Amazon Linux 2 result as covering macOS.
-- Any StopFailure/SessionEnd-equivalent hook trigger (none found). On an abnormal turn end (a stream or API error, a model-side abort) the `stop` hook never fires, so the busy record stays open and the supervisor reads the worker as provably working - deferring instead of surfacing or retiring the endpoint - until the next `userPromptSubmit` re-opens the record. The rendered footer does not rescue it: it is a delivery guard only and the classifier has no kiro pane arm.
-- Whether kiro V2 hands a hook `command` string to a shell or splits it into argv. Nothing depends on it: both hook commands are single-token absolute paths to scripts the spawn generates under `state/<id>.kiro-home/hooks/`, so the same script runs either way, and the redirect, the `|| true` tolerance of a refused event and the turn-end `touch` all sit inside the script where the interpreter is fixed by its shebang. The portable regression executes each generated script directly rather than through `sh -c`, so a shape that only a shell could run cannot pass CI.
-- Whether a settled kiro pane can carry a stale `esc to cancel` row that the harness-less union matches. This is an inference from the token list and the delivery path, not an observation: kiro renders that token in its tool-call region, agy's `esc[[:space:]]+to[[:space:]]+cancel` alternative is in `FM_DELIVERY_BUSY_REGEX_DEFAULT`, both submit-core reads pass no harness, and a busy read is what lets `fm_composer_queued_enter_verdict` convert a proven `pending` composer to `empty` - so a stale row surviving into the folded tail would let an undelivered steer be recorded as delivered. No run has been observed doing this, and the guard's settled-pane negative runs against the harness-scoped signature rather than the union, so its recorded pass does not bear on it. Narrowing or harness-splitting the union would change agy's delivery semantics and is out of scope for this adapter.
+- Where kiro carries auth on macOS, and so whether relocating `KIRO_HOME` leaves it intact there.
+  The XDG path in Environment is an Amazon Linux 2 measurement; `~/.local/share/kiro-cli` does not exist on macOS, so the untouched-by-relocation premise the spawn launches on has no macOS evidence at all.
+  It stays unestablished on purpose rather than by oversight: settling it means probing a credential store, and that store is the operator's alone and is not ours to inspect.
+  The cost is concrete.
+  A kiro worker spawned on macOS may hit an interactive auth prompt, and a prompt nobody is present to answer makes the harness unusable UNATTENDED on that platform - which is the only way this fleet runs it.
+  Do not read the Amazon Linux 2 result as covering macOS.
+- Any StopFailure/SessionEnd-equivalent hook trigger (none found).
+  On an abnormal turn end (a stream or API error, a model-side abort) the `stop` hook never fires, so the busy record stays open and the supervisor reads the worker as provably working - deferring instead of surfacing or retiring the endpoint - until the next `userPromptSubmit` re-opens the record.
+  The rendered footer does not rescue it: it is a delivery guard only and the classifier has no kiro pane arm.
+- Whether kiro V2 hands a hook `command` string to a shell or splits it into argv.
+  Nothing depends on it: both hook commands are single-token absolute paths to scripts the spawn generates under `state/<id>.kiro-home/hooks/`, so the same script runs either way, and the redirect, the `|| true` tolerance of a refused event and the turn-end `touch` all sit inside the script where the interpreter is fixed by its shebang.
+  The portable regression executes each generated script directly rather than through `sh -c`, so a shape that only a shell could run cannot pass CI.
+- Whether a settled kiro pane can carry a stale `esc to cancel` row that the harness-less union matches.
+  This is an inference from the token list and the delivery path, not an observation: kiro renders that token in its tool-call region, agy's `esc[[:space:]]+to[[:space:]]+cancel` alternative is in `FM_DELIVERY_BUSY_REGEX_DEFAULT`, both submit-core reads pass no harness, and a busy read is what lets `fm_composer_queued_enter_verdict` convert a proven `pending` composer to `empty` - so a stale row surviving into the folded tail would let an undelivered steer be recorded as delivered.
+  No run has been observed doing this, and the guard's settled-pane negative runs against the harness-scoped signature rather than the union, so its recorded pass does not bear on it.
+  Narrowing or harness-splitting the union would change agy's delivery semantics and is out of scope for this adapter.
 - Primary or secondmate operation: no supervision protocol exists, and `bin/fm-spawn.sh` refuses a secondmate launch.
-- Backends other than tmux for the full lifecycle (the portable regression drives the signals apart with real processes; the live guards exercise tmux). A Herdr composer probe is recorded below, but a complete spawn, interrupt, relaunch, and teardown on Herdr was not run.
+- Backends other than tmux for the full lifecycle (the portable regression drives the signals apart with real processes; the live guards exercise tmux).
+  A Herdr composer probe is recorded below, but a complete spawn, interrupt, relaunch, and teardown on Herdr was not run.

@@ -70,9 +70,10 @@ Cross-script contracts such as status lines, meta files, and inbox records are s
 - Pi TypeScript extensions are type-checked against supported Pi releases: [`tests/fm-pi-primary-types.test.sh`](../tests/fm-pi-primary-types.test.sh), run in the same lint step.
 - JavaScript, TypeScript, and Python syntax, plus a type check of the runtime JavaScript that holds the pre-tool guards' command policies: [`bin/fm-lint-nonshell.sh`](../bin/fm-lint-nonshell.sh), run in the same lint step.
 - Documentation classification, link targets, owner pointers, and always-loaded byte ceilings: [`bin/fm-doc-audience-check.sh`](../bin/fm-doc-audience-check.sh), with [documentation audiences](documentation-audiences.md) owning the policy.
+- House style, meaning one sentence per line and no em dash in Markdown and no `bin/` source-byte reads in tests: [`bin/fm-style-check.sh`](../bin/fm-style-check.sh), run by the `invariants` job, with its header owning the exact rules.
 - Repository invariants such as the `CLAUDE.md` pointer file, the `.claude/skills` symlink, and untracked personal fleet paths: the `invariants` job in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 
-TypeScript outside the Pi extensions gets the syntax check only, and the Markdown house style rules in `firstmate-coding-guidelines` are enforced only as prose.
+TypeScript outside the Pi extensions gets the syntax check only.
 
 ### 3. Verification
 
