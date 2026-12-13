@@ -65,6 +65,10 @@
       "target": "docs/documentation-audiences.md"
     },
     {
+      "source": "VISION.md",
+      "target": "docs/documentation-audiences.md"
+    },
+    {
       "source": "docs/documentation-audiences.md",
       "target": "docs/documentation-audiences.json"
     },
