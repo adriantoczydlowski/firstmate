@@ -1,0 +1,19 @@
+== tests/fm-classify-properties.test.sh
+1..4
+ok - verb, note, pause, and terminal readers ignore stamps, key position, and correlation tokens
+ok - captain relevance follows the verb, never captain tokens in the note
+ok - an unrecognized status prefix surfaces and is never hidden behind an earlier line
+ok - whole-file and incremental decision folds equal the open/close model on generated logs
+FM_TEST_COMPLETE
+exit 0
+== tests/fm-task-inbox-properties.test.sh
+1..2
+ok - every generated text round-trips byte for byte with its delivery mode
+ok - sequences are never reused, idempotent writes dedup exactly on body and mode
+FM_TEST_COMPLETE
+exit 0
+== tests/fm-wake-ack-properties.test.sh
+1..1
+ok - appends issue rising cleaned rows; drains present them; acks remove exactly through their cutoff
+FM_TEST_COMPLETE
+exit 0
