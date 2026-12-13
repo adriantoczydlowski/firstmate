@@ -371,6 +371,11 @@ export class McpSession {
     SESSIONS.add(this);
   }
 
+  /**
+   * @param {string} method
+   * @param {unknown} params
+   * @param {{ notify?: boolean, timeoutMs?: number, signal?: AbortSignal }} [options]
+   */
   async rpc(method, params, { notify = false, timeoutMs, signal } = {}) {
     const body = notify ? { jsonrpc: "2.0", method, params } : { jsonrpc: "2.0", id: this.nextId++, method, params };
     const headers = {
