@@ -599,6 +599,10 @@
       "audience": "maintainer-verification"
     },
     {
+      "path": "docs/verification/always-loaded-rule-evals.md",
+      "audience": "maintainer-verification"
+    },
+    {
       "path": "docs/verification/commandcode.md",
       "audience": "maintainer-verification"
     },

@@ -103,9 +103,10 @@ These signals observe the fleet, not the trustworthiness of the loop itself; see
 - Startup memory files have their own token budget, owned by [configuration](configuration.md#startup-memory-budget-configstartup-memory-budget), and their growth is watched by `bin/fm-startup-growth-check.sh`.
 - Validation-pipeline agents skip project prose through `disable_project_settings` in `.no-mistakes.yaml`, so review, fix, and test agents do not pay the supervisor contract.
 - Review rules for the external reviewer: [`.greptile/rules.md`](../.greptile/rules.md).
-- The one prose eval runs the `harness-adapters` routing skill against scenarios and scores the plan by exact match, opt-in: [`tests/fm-harness-adapter-instructions-live-e2e.test.sh`](../tests/fm-harness-adapter-instructions-live-e2e.test.sh).
+- An opt-in eval runs the `harness-adapters` routing skill against scenarios and scores the plan by exact match: [`tests/fm-harness-adapter-instructions-live-e2e.test.sh`](../tests/fm-harness-adapter-instructions-live-e2e.test.sh).
+- An opt-in eval sends `AGENTS.md` with scenarios for three costly rules (captain-facing translation, ask-user authority, scout or ship) to any model command and scores the replies deterministically, outside default CI: [`tests/fm-always-loaded-rule-eval-live.test.sh`](../tests/fm-always-loaded-rule-eval-live.test.sh), with dated results, re-run on every model change, in [always-loaded rule evals](verification/always-loaded-rule-evals.md).
 
-Skill descriptions are always loaded but have no byte ceiling, and no other always-loaded rule is proven by an eval.
+Skill descriptions are always loaded but have no byte ceiling, and the remaining always-loaded rules are not proven by an eval.
 
 ### 6. Human review
 
