@@ -840,6 +840,30 @@ The token-free live guard refreshes the per-version evidence and fails naming th
 bin/fm-test-run.sh tests/fm-claude-tool-exclude-live.test.sh
 ```
 
+## Firstmate-repo worker contract skip
+
+[Always-loaded byte ceilings](../documentation-audiences.md#always-loaded-byte-ceilings) owns why a firstmate-repo ship or scout skips the root `AGENTS.md` supervisor contract, and `bin/fm-spawn.sh` owns the launch flags; this record owns the per-harness proof and the measured cost.
+Verified on 2026-12-13 on Linux against a 44,999-byte `AGENTS.md`.
+
+| Harness | Skip mechanism | Measurement | With contract | Without | Saving |
+| --- | --- | --- | --- | --- | --- |
+| Claude Code 2.1.337 | `--settings` `claudeMdExcludes` naming the worktree's root `CLAUDE.md` and `AGENTS.md` | input tokens of one `claude -p --model haiku` turn in a firstmate worktree, logged in | 52,209 | 36,990 | 15,219 tokens |
+| Claude Code 2.1.337 | same | bytes of the main request of an interactive tmux launch, against the capture-only server | 102,480 | 56,576 | 45,904 bytes |
+| Codex 0.172.0 | `-c project_doc_max_bytes=0` | the `AGENTS.md` instruction item of `codex debug prompt-input` in a firstmate worktree | 1 item, 32,895 bytes | absent | about 11,000 estimated tokens |
+
+Findings that shape the contract:
+
+- Claude Code reports a file imported by `@AGENTS.md` as its own memory file, so excluding `CLAUDE.md` alone left the contract loaded (52,135 input tokens); naming `AGENTS.md` is what drops it, and `CLAUDE.local.md` stays loaded.
+- Codex already truncates the contract at its default `project_doc_max_bytes` of 32 KiB, so before this skip a Codex worker read an incomplete supervisor contract; the Codex saving is an estimate because no logged-in Codex session was available to count tokens.
+- Claude Code loads no project memory from a directory under its own temporary directory, so the live guard builds its fixture in an ordinary temporary root.
+- The other harnesses were not installed on this host and keep loading the contract until the same proof is run for them.
+
+The token-free live guard refreshes the per-version evidence for every installed Claude Code and Codex and fails naming the version if a release stops honoring either mechanism:
+
+```sh
+bin/fm-test-run.sh tests/fm-worker-contract-skip-live.test.sh
+```
+
 ## Secondmate busy contract
 
 Verified 2026-09-22 on this host with Claude Code 2.1.278, OpenCode 1.18.31, Pi 0.86.1, and Grok 1.0.40.

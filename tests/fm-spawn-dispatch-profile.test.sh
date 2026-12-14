@@ -2241,6 +2241,71 @@ assert_attribution_policy_absent() {  # <launch-command> <what>
     || fail "$what launch settings JSON still disables Claude attribution: $settings"
 }
 
+# A worktree of the firstmate repository itself holds the supervisor contract
+# as its root AGENTS.md. Borrowing this code root's objects gives the fixture
+# project firstmate's root commit, which is the lineage fm_role_self_repo reads.
+# These cases launch scouts, which take the same skip as ships but sit outside
+# the self-repository publication gate a firstmate ship must also pass.
+share_firstmate_lineage() {  # <project>
+  local objects
+  objects=$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)/objects
+  printf '%s\n' "$objects" >> "$(git -C "$1" rev-parse --path-format=absolute --git-common-dir)/objects/info/alternates"
+}
+
+test_firstmate_repo_workers_skip_the_supervisor_contract() {
+  local rec id out status launch settings wt_phys
+  id=profile-claude-selfrepo-z40
+  rec=$(make_spawn_case profile-claude-selfrepo claude "$id")
+  read_case_record "$rec"
+  share_firstmate_lineage "$PROJ_DIR"
+  out=$(run_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR" --scout)
+  status=$?
+  expect_code 0 "$status" "claude firstmate-repo scout spawn should succeed: $out"
+  launch=$(fm_test_launch_unframe "$(cat "$LAUNCH_LOG")")
+  settings=$(claude_settings_json_arg "$launch")
+  wt_phys=$(CDPATH='' cd -- "$WT_DIR" && pwd -P)
+  printf '%s' "$settings" | jq -e --arg wt "$wt_phys" \
+    '.feedbackDrafts == "off" and (.attribution | type) == "object" and (.claudeMdExcludes | index($wt + "/CLAUDE.md") and index($wt + "/AGENTS.md"))' >/dev/null \
+    || fail "claude firstmate-repo launch does not exclude the root contract: $settings"
+
+  id=profile-codex-selfrepo-z41
+  rec=$(make_spawn_case profile-codex-selfrepo codex "$id")
+  read_case_record "$rec"
+  share_firstmate_lineage "$PROJ_DIR"
+  out=$(run_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR" --scout)
+  status=$?
+  expect_code 0 "$status" "codex firstmate-repo scout spawn should succeed: $out"
+  launch=$(fm_test_launch_unframe "$(cat "$LAUNCH_LOG")")
+  assert_contains "$launch" "-c project_doc_max_bytes=0 --disable hooks" \
+    "codex firstmate-repo launch must disable project AGENTS.md loading"
+  pass "firstmate-repo claude and codex workers skip the supervisor contract"
+}
+
+test_other_project_workers_keep_their_project_contract() {
+  local rec id out status launch settings
+  id=profile-claude-otherrepo-z42
+  rec=$(make_spawn_case profile-claude-otherrepo claude "$id")
+  read_case_record "$rec"
+  out=$(run_ship_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR")
+  status=$?
+  expect_code 0 "$status" "claude spawn should succeed: $out"
+  launch=$(fm_test_launch_unframe "$(cat "$LAUNCH_LOG")")
+  settings=$(claude_settings_json_arg "$launch")
+  printf '%s' "$settings" | jq -e 'has("claudeMdExcludes") | not' >/dev/null \
+    || fail "claude launch for another project must keep its AGENTS.md: $settings"
+
+  id=profile-codex-otherrepo-z43
+  rec=$(make_spawn_case profile-codex-otherrepo codex "$id")
+  read_case_record "$rec"
+  out=$(run_ship_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR")
+  status=$?
+  expect_code 0 "$status" "codex spawn should succeed: $out"
+  launch=$(fm_test_launch_unframe "$(cat "$LAUNCH_LOG")")
+  assert_not_contains "$launch" "project_doc_max_bytes" \
+    "codex launch for another project must keep its AGENTS.md"
+  pass "workers on other projects keep loading their project AGENTS.md"
+}
+
 test_claude_task_launch_carries_control_channel_authority() {
   local rec id out status launch
   id=profile-claude-control-channel-z21
@@ -3187,6 +3252,8 @@ test_claude_worker_launch_covers_task_channel_dirs
 test_claude_permission_mode_invalid_refuses_before_endpoint_or_metadata
 test_non_claude_harness_ignores_claude_permission_mode
 test_non_claude_harness_ignores_config_dir
+test_firstmate_repo_workers_skip_the_supervisor_contract
+test_other_project_workers_keep_their_project_contract
 test_claude_task_launch_carries_control_channel_authority
 test_claude_secondmate_launch_omits_task_control_channel_authority
 test_claude_long_launch_is_delivered_intact
